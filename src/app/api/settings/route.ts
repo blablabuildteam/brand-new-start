@@ -80,9 +80,24 @@ export async function GET() {
         ? [prospect.city.trim(), prospect.niche.trim()].filter(Boolean).join(" · ") || "NL · interim & ZZP"
         : "NL · interim & ZZP",
       roles: prospect
-        ? /security|cyber/.test(prospect.niche.toLowerCase())
-          ? ["Security Engineer", "SOC Analyst", "IAM Specialist", "Cloud Security"]
-          : ["Java Developer", "Cloud Engineer", "Data Engineer", "Platform Engineer"]
+        ? (() => {
+            const n = prospect.niche.toLowerCase();
+            if (/security|cyber/.test(n)) {
+              return ["Security Engineer", "SOC Analyst", "IAM Specialist", "Cloud Security"];
+            }
+            if (/finance|controller|payroll|cfo/.test(n)) {
+              return [
+                "Business Controller",
+                "Financial Controller",
+                "Finance Manager",
+                "Payroll Specialist",
+              ];
+            }
+            if (/bouw|infra|installatie|civiel|engineering|maakindustrie|uta/.test(n)) {
+              return ["Werkvoorbereider", "Projectleider", "Calculator", "Projectingenieur"];
+            }
+            return ["Java Developer", "Cloud Engineer", "Data Engineer", "Platform Engineer"];
+          })()
         : ["Scrum Master", "Java Developer", "Cloud Engineer", "Data Engineer"],
       requireContract: true,
       employmentKinds: ["zzp", "interim", "contract"],
