@@ -4,9 +4,11 @@ import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { BlablaLogo } from "@/components/blabla-logo";
-import { ScoutWordmark } from "@/components/scout-mark";
+import { ScoutBrandText, ScoutMark } from "@/components/scout-mark";
 import { partnerForEmail } from "@/lib/partner-brand";
 import { PRODUCT } from "@/lib/product-brand";
+import "../landing.css";
+import "./login.css";
 
 export default function LoginForm() {
   const router = useRouter();
@@ -19,6 +21,7 @@ export default function LoginForm() {
   const [loading, setLoading] = useState(false);
 
   const partner = partnerForEmail(email);
+  const toAdminDemos = next.startsWith("/admin/demos");
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -40,78 +43,81 @@ export default function LoginForm() {
   }
 
   return (
-    <div className="min-h-dvh bg-[var(--bg)]">
-      <header className="mx-auto flex h-14 max-w-[1120px] items-center justify-between gap-4 px-5 pt-[env(safe-area-inset-top)] md:px-8">
-        <Link href="/" className="nav-link" aria-label={`${PRODUCT.name} home`}>
-          <ScoutWordmark name={PRODUCT.name} tone="cobalt" lockup="brand" />
+    <div className="lp login">
+      <header className="lp-nav">
+        <Link href="/" className="lp-brand" aria-label={`${PRODUCT.name} home`}>
+          <ScoutMark className="h-8 w-8" tone="cobalt" animated={false} />
+          <ScoutBrandText />
         </Link>
-        <Link href="/" className="text-sm font-medium text-[var(--muted)] no-underline hover:text-[var(--ink)]">
+        <Link href="/" className="login-back">
           ← Home
         </Link>
       </header>
-      <main className="grid min-h-[calc(100dvh-3.5rem)] place-items-center px-5 pb-16">
-        <form
-          onSubmit={onSubmit}
-          className="w-full max-w-[400px] rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-7 shadow-[var(--shadow)]"
-        >
+
+      <main className="login-main">
+        <section className="login-copy login-in">
+          <p className="login-kicker">{PRODUCT.category}</p>
+          <h1 className="login-title">
+            Welkom terug
+            <em> bij Scout.</em>
+          </h1>
+          <p className="login-lede">
+            {toAdminDemos
+              ? "Open Demo-activiteit om te zien wie hot is voor LinkedIn-benadering."
+              : partner
+                ? `Open de ${partner.name}-workspace: Jobboards, Recruiter feed, Kansen en Bericht.`
+                : `Open ${PRODUCT.name}: Jobboards, Recruiter feed, Kansen en Bericht.`}
+          </p>
+        </section>
+
+        <form onSubmit={onSubmit} className="login-card login-in login-in--2">
           {partner ? (
-            <div className="mb-5">
+            <div className="login-partner">
               <img
                 src={partner.logoSrc}
                 alt={partner.name}
-                className="partner-logo h-12 w-auto max-w-[11rem] rounded-md object-contain"
+                className="partner-logo h-10 w-auto max-w-[10rem] rounded-md object-contain"
               />
-              <p className="mt-2 text-sm text-[var(--muted)]">{partner.tagline} desk</p>
+              <p>{partner.tagline}</p>
             </div>
           ) : null}
-          <h1 className="text-[1.75rem] font-bold tracking-tight text-[var(--ink)]">
-            Inloggen
-          </h1>
-          <p className="mt-2 mb-6 text-sm leading-relaxed text-[var(--muted)]">
-            {partner
-              ? `Open de ${partner.name}-workspace: Jobboards, Recruiter feed, Kansen en Bericht.`
-              : `Open ${PRODUCT.name}: Jobboards, Recruiter feed, Kansen en Bericht.`}
-          </p>
-          <label className="mb-3 block text-sm font-medium">
+
+          <label className="login-field">
             E-mail
             <input
-              className="mt-1 w-full rounded-[var(--radius)] border border-[var(--line)] bg-[var(--surface-2)] px-3 py-2.5"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               type="email"
               autoComplete="username"
+              placeholder="jij@bureau.nl"
             />
           </label>
 
-          <label className="mb-4 block text-sm font-medium">
+          <label className="login-field">
             Wachtwoord
             <input
-              className="mt-1 w-full rounded-[var(--radius)] border border-[var(--line)] bg-[var(--surface-2)] px-3 py-2.5"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               type="password"
               autoComplete="current-password"
+              placeholder="••••••••"
             />
           </label>
 
-          {error ? <p className="mb-3 text-sm text-[var(--warn)]">{error}</p> : null}
+          {error ? <p className="login-error">{error}</p> : null}
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="btn-ink w-full rounded-[var(--radius)] px-4 py-2.5 text-sm font-semibold disabled:opacity-60"
-          >
-            {loading ? "Bezig…" : "Naar de desk"}
+          <button type="submit" disabled={loading} className="lp-btn lp-btn--primary login-submit">
+            {loading ? "Bezig…" : toAdminDemos ? "Naar demo-activiteit" : "Naar de desk"}
           </button>
 
           <a
             href="https://blablabuild.com"
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-5 flex items-center justify-center gap-2 text-[0.7rem] text-[var(--muted)] no-underline hover:text-[var(--ink)]"
+            className="login-by"
           >
             <BlablaLogo className="h-4 w-4" />
-            <span>Gebouwd door blablabuild</span>
+            gemaakt door blablabuild
           </a>
         </form>
       </main>
