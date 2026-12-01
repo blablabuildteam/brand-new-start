@@ -11,6 +11,7 @@ export async function proxy(req: NextRequest) {
     pathname.startsWith("/login") ||
     pathname === "/demo" ||
     pathname.startsWith("/demo/") ||
+    pathname.startsWith("/voor-hiring") ||
     pathname.startsWith("/logo") ||
     pathname.startsWith("/api/auth") ||
     pathname.startsWith("/api/waitlist") ||
