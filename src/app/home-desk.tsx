@@ -95,6 +95,7 @@ export default function HomeDesk() {
         <nav className="lp-nav__links" aria-label="Primary">
           <a href="#werk">Hoe het werkt</a>
           <Link href="/demo">Demo</Link>
+          <Link href="/voor-hiring">Voor hiring</Link>
           <Link href={email ? "/radar" : "/login?next=%2Fradar"} className="lp-btn lp-btn--quiet">
             {email ? "Naar de desk" : "Inloggen"}
           </Link>
@@ -239,6 +240,21 @@ export default function HomeDesk() {
               jij volgt.
             </p>
           </div>
+        </section>
+
+        <section className="lp-section lp-twin" aria-label="Tweede productlijn">
+          <h2 className="lp-h2">
+            Bureaus zoeken eindklanten.
+            <br />
+            Hiring managers zoeken kandidaten.
+          </h2>
+          <p className="lp-twin__text">
+            Zelfde merk, ander oppervlak. Voor HR en hiring managers bouwen we een aparte pilot: Scout op de stoel van
+            de recruiter — shortlist + eerste bericht, zonder de bureau-desk.
+          </p>
+          <Link href="/voor-hiring" className="lp-btn lp-btn--line">
+            Open de hiring-pilot
+          </Link>
         </section>
 
         <section id="toegang" className="lp-section lp-access scroll-mt-10">

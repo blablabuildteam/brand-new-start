@@ -1,0 +1,432 @@
+/* Apart oppervlak: hiring-manager talent pilot. Niet de bureau-desk. */
+.hm {
+  --hm-bg: #0c1222;
+  --hm-panel: #141c2e;
+  --hm-panel-2: #1a2438;
+  --hm-ink: #f4f1ea;
+  --hm-soft: #a8b0c2;
+  --hm-mute: #6d7690;
+  --hm-line: rgba(255, 255, 255, 0.08);
+  --hm-blue: #4d6bff;
+  --hm-blue-2: #2340f0;
+  --hm-hot: #ff5a24;
+  --hm-ok: #3dd68c;
+  --hm-serif: "Instrument Serif", Georgia, serif;
+  --hm-sans: "DM Sans", system-ui, sans-serif;
+  --hm-mono: "IBM Plex Mono", ui-monospace, monospace;
+  min-height: 100dvh;
+  background:
+    radial-gradient(ellipse 80% 50% at 10% -10%, rgba(35, 64, 240, 0.35), transparent 55%),
+    radial-gradient(ellipse 60% 40% at 90% 0%, rgba(255, 90, 36, 0.18), transparent 50%),
+    var(--hm-bg);
+  color: var(--hm-ink);
+  font-family: var(--hm-sans);
+  overflow-x: clip;
+}
+.hm a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.hm-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: calc(1.1rem + env(safe-area-inset-top)) 1.25rem 1rem;
+}
+.hm-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.hm-pill {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--hm-line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--hm-soft);
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+}
+.hm-nav__back {
+  color: var(--hm-soft);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.hm-nav__back:hover {
+  color: var(--hm-ink);
+}
+
+.hm-shell {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0.5rem 1.25rem 3.5rem;
+}
+
+.hm-hero {
+  display: grid;
+  gap: 1.25rem;
+  margin-bottom: 2rem;
+}
+@media (min-width: 900px) {
+  .hm-hero {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+    align-items: end;
+    gap: 2.5rem;
+  }
+}
+.hm-hero h1 {
+  margin: 0;
+  font-family: var(--hm-serif);
+  font-size: clamp(2.4rem, 5vw, 3.6rem);
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+.hm-hero h1 em {
+  font-style: italic;
+  color: #9eb0ff;
+}
+.hm-hero p {
+  margin: 0.9rem 0 0;
+  max-width: 34rem;
+  color: var(--hm-soft);
+  font-size: 1.05rem;
+  line-height: 1.55;
+}
+.hm-hero__aside {
+  border-left: 2px solid var(--hm-hot);
+  padding: 0.2rem 0 0.2rem 1rem;
+  color: var(--hm-soft);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+.hm-hero__aside strong {
+  display: block;
+  color: var(--hm-ink);
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: 0.35rem;
+}
+
+.hm-grid {
+  display: grid;
+  gap: 1.25rem;
+}
+@media (min-width: 960px) {
+  .hm-grid {
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+    align-items: start;
+  }
+}
+
+.hm-panel {
+  background: linear-gradient(180deg, var(--hm-panel), var(--hm-panel-2));
+  border: 1px solid var(--hm-line);
+  border-radius: 18px;
+  padding: 1.25rem;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+}
+.hm-panel__label {
+  margin: 0 0 1rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--hm-mute);
+}
+
+.hm-presets {
+  display: grid;
+  gap: 0.55rem;
+  margin-bottom: 1.1rem;
+}
+.hm-preset {
+  text-align: left;
+  width: 100%;
+  border: 1px solid var(--hm-line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--hm-ink);
+  border-radius: 12px;
+  padding: 0.75rem 0.85rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+}
+.hm-preset:hover {
+  border-color: rgba(77, 107, 255, 0.5);
+  transform: translateY(-1px);
+}
+.hm-preset.is-on {
+  border-color: var(--hm-blue);
+  background: rgba(35, 64, 240, 0.18);
+}
+.hm-preset strong {
+  display: block;
+  font-size: 0.95rem;
+}
+.hm-preset span {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--hm-mute);
+  font-size: 0.8rem;
+}
+
+.hm-fields {
+  display: grid;
+  gap: 0.75rem;
+}
+.hm-field label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--hm-mute);
+  margin-bottom: 0.3rem;
+}
+.hm-field input,
+.hm-field textarea,
+.hm-field select {
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--hm-line);
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--hm-ink);
+  font: inherit;
+  padding: 0.7rem 0.8rem;
+}
+.hm-field textarea {
+  min-height: 4.5rem;
+  resize: vertical;
+}
+.hm-field input:focus,
+.hm-field textarea:focus,
+.hm-field select:focus {
+  outline: 2px solid rgba(77, 107, 255, 0.45);
+  outline-offset: 1px;
+}
+.hm-row {
+  display: grid;
+  gap: 0.75rem;
+}
+@media (min-width: 560px) {
+  .hm-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.hm-go {
+  margin-top: 1.1rem;
+  width: 100%;
+  border: 0;
+  border-radius: 12px;
+  background: var(--hm-blue-2);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  padding: 0.9rem 1.1rem;
+  cursor: pointer;
+  box-shadow: 0 6px 0 #0a1740;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+.hm-go:hover {
+  background: var(--hm-blue);
+  transform: translateY(-1px);
+}
+.hm-go:disabled {
+  opacity: 0.55;
+  cursor: wait;
+  transform: none;
+}
+
+.hm-scan {
+  display: grid;
+  gap: 0.85rem;
+  min-height: 18rem;
+  place-content: center;
+  text-align: center;
+}
+.hm-scan__ring {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 0.5rem;
+  border-radius: 50%;
+  border: 3px solid rgba(77, 107, 255, 0.25);
+  border-top-color: var(--hm-hot);
+  animation: hm-spin 0.8s linear infinite;
+}
+@keyframes hm-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.hm-scan p {
+  margin: 0;
+  color: var(--hm-soft);
+}
+.hm-scan__log {
+  font-family: var(--hm-mono);
+  font-size: 0.78rem;
+  color: var(--hm-mute);
+  min-height: 1.2em;
+}
+
+.hm-list {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hm-card {
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--hm-line);
+  background: rgba(255, 255, 255, 0.03);
+  color: inherit;
+  border-radius: 14px;
+  padding: 0.9rem 1rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.hm-card:hover,
+.hm-card.is-on {
+  border-color: rgba(77, 107, 255, 0.55);
+  background: rgba(35, 64, 240, 0.14);
+}
+.hm-card__top {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  align-items: baseline;
+}
+.hm-card__top strong {
+  font-size: 1rem;
+}
+.hm-card__match {
+  font-family: var(--hm-mono);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--hm-ok);
+}
+.hm-card__meta {
+  margin: 0.25rem 0 0;
+  color: var(--hm-mute);
+  font-size: 0.82rem;
+}
+.hm-card__why {
+  margin: 0.55rem 0 0;
+  color: var(--hm-soft);
+  font-size: 0.86rem;
+  line-height: 1.4;
+}
+
+.hm-detail {
+  display: grid;
+  gap: 1rem;
+}
+.hm-detail__head h2 {
+  margin: 0;
+  font-family: var(--hm-serif);
+  font-size: 1.7rem;
+  font-weight: 400;
+}
+.hm-detail__head p {
+  margin: 0.35rem 0 0;
+  color: var(--hm-soft);
+}
+.hm-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.hm-tag {
+  border: 1px solid var(--hm-line);
+  border-radius: 999px;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.75rem;
+  color: var(--hm-soft);
+}
+.hm-why {
+  margin: 0;
+  padding-left: 1.1rem;
+  color: var(--hm-soft);
+  display: grid;
+  gap: 0.35rem;
+}
+.hm-draft label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--hm-mute);
+  margin-bottom: 0.45rem;
+}
+.hm-draft textarea {
+  width: 100%;
+  min-height: 11rem;
+  border-radius: 12px;
+  border: 1px solid var(--hm-line);
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--hm-ink);
+  font: inherit;
+  line-height: 1.5;
+  padding: 0.85rem 0.95rem;
+  resize: vertical;
+}
+.hm-draft__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+}
+.hm-btn {
+  border-radius: 10px;
+  border: 1px solid var(--hm-line);
+  background: transparent;
+  color: var(--hm-ink);
+  font: inherit;
+  font-weight: 650;
+  padding: 0.65rem 0.9rem;
+  cursor: pointer;
+}
+.hm-btn--hot {
+  border-color: transparent;
+  background: var(--hm-hot);
+  color: #111;
+}
+.hm-btn:disabled {
+  opacity: 0.6;
+}
+
+.hm-foot {
+  margin-top: 1.5rem;
+  color: var(--hm-mute);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+.hm-foot a {
+  color: #9eb0ff;
+  border-bottom: 1px solid currentColor;
+}
+
+.hm-in {
+  animation: hm-in 0.45s ease both;
+}
+@keyframes hm-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

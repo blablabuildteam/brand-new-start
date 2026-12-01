@@ -2,8 +2,9 @@
  * Public product brand (homepage / marketing).
  * Desk toolnaam in Instellingen blijft apart — dit is het gezicht naar buiten.
  *
- * Positionering: tool VOOR de recruitment-industrie, die opdrachtkansen
- * (business opportunities) spot en opvolgbaar maakt — niet kandidaten scouten.
+ * Twee oppervlakken onder één merk:
+ * - Bureaus: opdrachtkansen / eindklant achter vage posts
+ * - Hiring managers: kandidaten shortlisten (aparte pilot, niet dezelfde desk)
  */
 export const PRODUCT = {
   name: "Recruitment Scout",
@@ -11,5 +12,5 @@ export const PRODUCT = {
   category: "Recruitment · interim & ZZP",
   /** Belofte */
   tagline: "De recruiter, vóór de vacature.",
-  lede: "Voor recruitmentbureaus in IT, Finance en Techniek/Bouw. Interim en ZZP: de eindklant, de hiring manager, het bericht.",
+  lede: "Voor recruitmentbureaus én hiring managers in interim & ZZP. Eindklant of kandidaat — Scout doet het recruiterwerk.",
 } as const;
