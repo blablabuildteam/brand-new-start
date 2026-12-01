@@ -11,5 +11,5 @@ export const PRODUCT = {
   category: "Recruitment · interim & ZZP",
   /** Belofte */
   tagline: "De recruiter, vóór de vacature.",
-  lede: "Voor recruitmentbureaus. Interim en ZZP: de eindklant, de hiring manager, het bericht.",
+  lede: "Voor recruitmentbureaus in IT, Finance en Techniek/Bouw. Interim en ZZP: de eindklant, de hiring manager, het bericht.",
 } as const;

@@ -245,8 +245,12 @@ export default function HomeDesk() {
           <div>
             <h2 className="lp-h2">Voor recruitmentbureaus die eerder bij de eindklant willen zijn.</h2>
             <p className="lp-access__text">
-              Geen marketplace en geen kandidatenbank. Een werkplek voor een klein aantal IT-recruitmentbureaus.
+              Geen marketplace en geen kandidatenbank. Een werkplek voor een klein aantal bureaus in interim &amp; ZZP
+              — IT, Finance en Techniek/Bouw. Dezelfde flow, rollen die bij jouw niche passen.
               {email ? null : " Laat je gegevens achter, dan nemen we contact op."}
+            </p>
+            <p className="lp-access__niches" aria-label="Sectoren">
+              IT · Finance · Techniek &amp; Bouw
             </p>
             <p className="lp-access__alt">
               {email ? (

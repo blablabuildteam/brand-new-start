@@ -676,6 +676,13 @@
   line-height: 1.6;
   color: var(--lp-soft);
 }
+.lp-access__niches {
+  margin: 1rem 0 0;
+  font-family: var(--lp-serif);
+  font-size: 1.35rem;
+  letter-spacing: -0.02em;
+  color: var(--lp-ink);
+}
 .lp-access__alt {
   margin: 1.6rem 0 0;
   font-size: 0.95rem;
