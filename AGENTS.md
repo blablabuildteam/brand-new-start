@@ -10,5 +10,5 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # Project
 
-- Live app: `https://recruitment-scout-taupe.vercel.app`. Use that host for every live check or link — never the `brand-new-start-*.vercel.app` deployment URLs.
+- Live app: `https://recruitmentscout.nl` (also `www`). Legacy Vercel host `https://recruitment-scout-taupe.vercel.app` may still resolve — prefer the custom domain for every live check or link. Never use `brand-new-start-*.vercel.app` deployment URLs.
 - Local dev runs on `http://localhost:3010`.

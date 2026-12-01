@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://recruitmentscout.nl"),
   title: "Recruitment Scout — Opdrachtkansen spotten. Business opvolgen.",
   description: "Private desk voor recruitment: interim- en ZZP-opdrachtkansen spotten en opvolgen.",
 };
