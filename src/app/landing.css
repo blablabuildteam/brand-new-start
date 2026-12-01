@@ -657,19 +657,6 @@
   color: var(--lp-soft);
 }
 
-/* Tweede pad: hiring managers (aparte pilot, niet de desk) */
-.lp-twin {
-  border-top: 1px solid var(--lp-line);
-  padding-top: 3.5rem;
-}
-.lp-twin__text {
-  max-width: 36rem;
-  margin: 1.2rem 0 1.5rem;
-  font-size: 1.05rem;
-  line-height: 1.6;
-  color: var(--lp-soft);
-}
-
 /* Toegang */
 .lp-access {
   display: grid;
