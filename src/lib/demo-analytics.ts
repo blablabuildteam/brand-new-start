@@ -26,11 +26,12 @@ async function ensureTable() {
       notified_at TIMESTAMPTZ
     )
   `;
+  await sql`ALTER TABLE demo_analytics ADD COLUMN IF NOT EXISTS human_at TIMESTAMPTZ`;
   await sql`CREATE INDEX IF NOT EXISTS demo_analytics_last_visit_idx ON demo_analytics (last_visit_at DESC)`;
 }
 
 function engagementScore(row: DemoAnalyticsRow | null | undefined) {
-  if (!row || !row.visitCount) return 0;
+  if (!row || !row.visitCount || !row.humanAt) return 0;
   const clicks = Object.values(row.clickedIds || {}).reduce((s, n) => s + n, 0);
   const minutes = Math.floor((row.totalSeconds || 0) / 60);
   return row.visitCount * 2 + clicks * 5 + minutes;
@@ -42,7 +43,11 @@ export type DemoDashboardRow = {
   contactFirstName: string;
   niche: string;
   city: string;
+  /** Door een mens geopend (interactie gezien). */
   opened: boolean;
+  /** Link wel opgevraagd, maar nooit interactie: vrijwel zeker een mail-linkscanner. */
+  scannerOnly: boolean;
+  humanAt: string | null;
   firstVisitAt: string | null;
   lastVisitAt: string | null;
   visitCount: number;
@@ -50,10 +55,11 @@ export type DemoDashboardRow = {
   clickCount: number;
   clickedIds: Record<string, number>;
   engagement: number;
-  engagementLabel: "geen" | "kort" | "actief" | "diep";
+  engagementLabel: "geen" | "scanner" | "kort" | "actief" | "diep";
 };
 
-function labelFor(score: number, opened: boolean): DemoDashboardRow["engagementLabel"] {
+function labelFor(score: number, opened: boolean, scannerOnly: boolean): DemoDashboardRow["engagementLabel"] {
+  if (scannerOnly) return "scanner";
   if (!opened) return "geen";
   if (score >= 20) return "diep";
   if (score >= 8) return "actief";
@@ -112,6 +118,35 @@ export async function notifyFirstDemoVisit(slug: string) {
     .where(eq(demoAnalytics.slug, slug));
 }
 
+/**
+ * Eerste interactie in de browser (muis, scroll, toets, tik). Pas dan tellen we
+ * de demo als echt geopend; geeft true terug bij de allereerste keer.
+ */
+export async function markDemoHuman(slug: string): Promise<{ first: boolean }> {
+  if (!slug) return { first: false };
+  await ensureTable();
+  const db = getDb();
+  const existing = await db.select().from(demoAnalytics).where(eq(demoAnalytics.slug, slug)).limit(1);
+  const row = existing[0];
+  const now = new Date();
+  if (!row) {
+    await db.insert(demoAnalytics).values({
+      slug,
+      firstVisitAt: now,
+      lastVisitAt: now,
+      visitCount: 1,
+      totalSeconds: 0,
+      clickedIds: {},
+      notifiedAt: null,
+      humanAt: now,
+    });
+    return { first: true };
+  }
+  if (row.humanAt) return { first: false };
+  await db.update(demoAnalytics).set({ humanAt: now, lastVisitAt: now }).where(eq(demoAnalytics.slug, slug));
+  return { first: true };
+}
+
 export async function addDemoSeconds(slug: string, seconds: number) {
   if (!slug || seconds <= 0 || seconds > 120) return;
   await ensureTable();
@@ -146,13 +181,14 @@ export async function trackDemoClick(slug: string, kansId: string) {
       totalSeconds: 0,
       clickedIds: clicks,
       notifiedAt: null,
+      humanAt: new Date(),
     });
     return;
   }
 
   await db
     .update(demoAnalytics)
-    .set({ clickedIds: clicks, lastVisitAt: new Date() })
+    .set({ clickedIds: clicks, lastVisitAt: new Date(), humanAt: row.humanAt ?? new Date() })
     .where(eq(demoAnalytics.slug, slug));
 }
 
@@ -166,7 +202,8 @@ export async function listDemoDashboard(): Promise<DemoDashboardRow[]> {
     .map((p) => {
       const row = bySlug.get(p.slug) || null;
       const clickCount = Object.values(row?.clickedIds || {}).reduce((s, n) => s + n, 0);
-      const opened = Boolean(row?.visitCount);
+      const opened = Boolean(row?.visitCount && row?.humanAt);
+      const scannerOnly = Boolean(row?.visitCount && !row?.humanAt);
       const engagement = engagementScore(row);
       return {
         slug: p.slug,
@@ -175,6 +212,8 @@ export async function listDemoDashboard(): Promise<DemoDashboardRow[]> {
         niche: p.niche,
         city: p.city,
         opened,
+        scannerOnly,
+        humanAt: row?.humanAt?.toISOString() || null,
         firstVisitAt: row?.firstVisitAt?.toISOString() || null,
         lastVisitAt: row?.lastVisitAt?.toISOString() || null,
         visitCount: row?.visitCount || 0,
@@ -182,11 +221,12 @@ export async function listDemoDashboard(): Promise<DemoDashboardRow[]> {
         clickCount,
         clickedIds: row?.clickedIds || {},
         engagement,
-        engagementLabel: labelFor(engagement, opened),
+        engagementLabel: labelFor(engagement, opened, scannerOnly),
       };
     })
     .sort((a, b) => {
-      if (a.opened !== b.opened) return a.opened ? -1 : 1;
+      const rank = (r: DemoDashboardRow) => (r.opened ? 0 : r.scannerOnly ? 1 : 2);
+      if (rank(a) !== rank(b)) return rank(a) - rank(b);
       return (b.lastVisitAt || "").localeCompare(a.lastVisitAt || "");
     });
 }

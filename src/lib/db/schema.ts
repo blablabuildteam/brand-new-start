@@ -134,6 +134,8 @@ export const demoAnalytics = pgTable(
     totalSeconds: integer("total_seconds").notNull().default(0),
     clickedIds: jsonb("clicked_ids").$type<Record<string, number>>().notNull().default({}),
     notifiedAt: timestamp("notified_at", { withTimezone: true }),
+    /** Eerste teken van een echt mens (muis, scroll, toets, tik, klik). Linkscanners zetten dit niet. */
+    humanAt: timestamp("human_at", { withTimezone: true }),
   },
   (t) => [index("demo_analytics_last_visit_idx").on(t.lastVisitAt)]
 );

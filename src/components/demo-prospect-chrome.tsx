@@ -63,6 +63,22 @@ export function DemoProspectChrome({
       }).catch(() => null);
     }
 
+    // Mens of linkscanner? Pas bij echte interactie melden we "gezien".
+    let seen = false;
+    const events = ["pointermove", "pointerdown", "scroll", "keydown", "touchstart", "wheel"] as const;
+    function onSeen() {
+      if (seen) return;
+      seen = true;
+      events.forEach((e) => window.removeEventListener(e, onSeen));
+      void fetch("/api/demo/track", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ seen: true }),
+        keepalive: true,
+      }).catch(() => null);
+    }
+    events.forEach((e) => window.addEventListener(e, onSeen, { passive: true }));
+
     const id = window.setInterval(pulse, 30_000);
     function onHide() {
       if (document.visibilityState === "hidden") pulse();
@@ -71,6 +87,7 @@ export function DemoProspectChrome({
     window.addEventListener("pagehide", pulse);
     return () => {
       window.clearInterval(id);
+      events.forEach((e) => window.removeEventListener(e, onSeen));
       document.removeEventListener("visibilitychange", onHide);
       window.removeEventListener("pagehide", pulse);
       pulse();

@@ -25,6 +25,7 @@ function fmtMins(seconds: number) {
 
 const LABEL: Record<DemoDashboardRow["engagementLabel"], string> = {
   geen: "Nog niet geopend",
+  scanner: "Alleen linkscanner",
   kort: "Kort gekeken",
   actief: "Actief bezig",
   diep: "Echt gebruikt",
@@ -32,6 +33,7 @@ const LABEL: Record<DemoDashboardRow["engagementLabel"], string> = {
 
 const TONE: Record<DemoDashboardRow["engagementLabel"], string> = {
   geen: "bg-[var(--surface-2)] text-[var(--muted)]",
+  scanner: "bg-[var(--surface-2)] text-[var(--muted)] line-through decoration-[var(--line)]",
   kort: "bg-[var(--surface-2)] text-[var(--ink)]",
   actief: "bg-[#e8f0ff] text-[#2340f0]",
   diep: "bg-[#e7f7ee] text-[#146c43]",
@@ -52,6 +54,7 @@ export function DemoAdminDesk({
   }, [filter, initial]);
 
   const opened = initial.filter((r) => r.opened).length;
+  const scanned = initial.filter((r) => r.scannerOnly).length;
   const active = initial.filter((r) => r.engagementLabel === "actief" || r.engagementLabel === "diep").length;
 
   return (
@@ -70,6 +73,9 @@ export function DemoAdminDesk({
         <div className="rounded-[var(--radius)] border border-[var(--line)] px-4 py-3">
           <p className="text-[0.68rem] font-semibold uppercase tracking-wide text-[var(--muted)]">Geopend</p>
           <p className="mt-1 text-2xl font-bold text-[var(--ink)]">{opened}</p>
+          {scanned ? (
+            <p className="mt-0.5 text-[0.7rem] text-[var(--muted)]">+{scanned} alleen door linkscanner</p>
+          ) : null}
         </div>
         <div className="rounded-[var(--radius)] border border-[var(--line)] px-4 py-3">
           <p className="text-[0.68rem] font-semibold uppercase tracking-wide text-[var(--muted)]">Echt mee bezig</p>
@@ -128,7 +134,11 @@ export function DemoAdminDesk({
                     {LABEL[r.engagementLabel]}
                   </span>
                   <p className="mt-1 text-[0.7rem] text-[var(--muted)]">
-                    {r.opened ? `Eerste: ${fmtWhen(r.firstVisitAt)}` : "Nog geen bezoek"}
+                    {r.opened
+                      ? `Eerste: ${fmtWhen(r.humanAt || r.firstVisitAt)}`
+                      : r.scannerOnly
+                      ? `Link gecheckt ${fmtWhen(r.firstVisitAt)}, nog geen mens`
+                      : "Nog geen bezoek"}
                   </p>
                 </td>
                 <td className="px-3 py-3 align-top tabular-nums">{r.visitCount}</td>
@@ -161,6 +171,8 @@ export function DemoAdminDesk({
       <p className="text-[0.75rem] text-[var(--muted)]">
         Prospects staan in <code className="text-[var(--ink)]">src/data/demo-prospects.json</code>. Logo&apos;s in{" "}
         <code className="text-[var(--ink)]">public/demo-logos/</code>. Score: bezoeken + tijd + aangeklikte kansen.
+        &quot;Geopend&quot; telt pas bij echte interactie (muis, scroll, toets of tik); een link die alleen door
+        een mailscanner is opgevraagd staat als &quot;Alleen linkscanner&quot;. Tijd loopt door zolang het tabblad open staat.
       </p>
     </div>
   );

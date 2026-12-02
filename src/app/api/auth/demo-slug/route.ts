@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { authReady, COOKIE, signSession, verifySession } from "@/lib/auth";
 import { DEMO_EMAIL } from "@/lib/demo-mode";
 import { getDemoProspect } from "@/lib/demo-prospects";
-import { demoAnalyticsEnabled, notifyFirstDemoVisit, recordDemoVisit } from "@/lib/demo-analytics";
+import { demoAnalyticsEnabled, recordDemoVisit } from "@/lib/demo-analytics";
 import { logActivity } from "@/lib/activity-log";
 
 export const runtime = "nodejs";
@@ -26,9 +26,10 @@ export async function GET(req: Request) {
   let first = false;
   if (!preview && demoAnalyticsEnabled()) {
     try {
+      // Geen melding hier: mail-linkscanners openen de link ook. De melding gaat
+      // pas uit bij de eerste echte interactie (zie /api/demo/track).
       const visit = await recordDemoVisit(slug);
       first = visit.first;
-      if (first) await notifyFirstDemoVisit(slug);
     } catch (err) {
       console.error("demo-slug analytics", err);
     }

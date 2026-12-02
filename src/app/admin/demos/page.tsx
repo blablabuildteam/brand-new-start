@@ -33,6 +33,8 @@ export default async function AdminDemosPage() {
       niche: p.niche,
       city: p.city,
       opened: false,
+      scannerOnly: false,
+      humanAt: null,
       firstVisitAt: null,
       lastVisitAt: null,
       visitCount: 0,

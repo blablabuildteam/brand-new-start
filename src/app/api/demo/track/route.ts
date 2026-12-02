@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { isDemoUser } from "@/lib/demo-mode";
-import { addDemoSeconds, demoAnalyticsEnabled, trackDemoClick } from "@/lib/demo-analytics";
+import {
+  addDemoSeconds,
+  demoAnalyticsEnabled,
+  markDemoHuman,
+  notifyFirstDemoVisit,
+  trackDemoClick,
+} from "@/lib/demo-analytics";
 
 export const runtime = "nodejs";
 
@@ -19,9 +25,15 @@ export async function POST(req: Request) {
   const body = (await req.json().catch(() => ({}))) as {
     seconds?: number;
     kansId?: string;
+    seen?: boolean;
   };
 
   try {
+    // Eerste echte interactie (of een klik): pas nu melden dat de demo geopend is.
+    if (body.seen === true || (typeof body.kansId === "string" && body.kansId.trim())) {
+      const human = await markDemoHuman(session.demoSlug);
+      if (human.first) await notifyFirstDemoVisit(session.demoSlug);
+    }
     if (typeof body.seconds === "number" && body.seconds > 0) {
       await addDemoSeconds(session.demoSlug, Math.min(120, Math.round(body.seconds)));
     }
