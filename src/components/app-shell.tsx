@@ -26,7 +26,8 @@ export type AppNavId =
   | "alerts"
   | "kosten"
   | "ops"
-  | "demos";
+  | "demos"
+  | "kandidaten";
 
 const PRIMARY: { href: string; id: AppNavId; label: string; icon: "radar" | "bureaus" | "kansen" | "contact" }[] = [
   { href: "/radar", id: "radar", label: "Jobboards", icon: "radar" },
@@ -53,7 +54,8 @@ function SideIcon({
     | "alerts"
     | "ops"
     | "kosten"
-    | "logout";
+    | "logout"
+    | "kandidaten";
   on: boolean;
 }) {
   const stroke = on ? "var(--ink)" : "currentColor";
@@ -114,6 +116,15 @@ function SideIcon({
       <svg {...common}>
         <path d="M8 2.75a3.25 3.25 0 0 0-3.25 3.25v2.1L3.5 10.75h9L11.25 8.1V6A3.25 3.25 0 0 0 8 2.75Z" {...s} />
         <path d="M6.75 12.5a1.25 1.25 0 0 0 2.5 0" {...s} />
+      </svg>
+    );
+  }
+  if (kind === "kandidaten") {
+    return (
+      <svg {...common}>
+        <circle cx="6.5" cy="5.5" r="2.25" {...s} />
+        <path d="M2.5 13c.4-2.2 2-3.5 4-3.5s3.6 1.3 4 3.5" {...s} />
+        <path d="M11 4.5v4M9 6.5h4" {...s} />
       </svg>
     );
   }
@@ -345,6 +356,17 @@ export function AppShell({
             <span className="rail-label">{l.label}</span>
           </Link>
         ))}
+        {user && !demo ? (
+          <Link
+            href="/kandidaten"
+            data-rail="Kandidaten"
+            onClick={() => setOpen(false)}
+            className={navClass(current === "kandidaten")}
+          >
+            <SideIcon kind="kandidaten" on={current === "kandidaten"} />
+            <span className="rail-label">Kandidaten</span>
+          </Link>
+        ) : null}
       </nav>
 
       <p className="rail-section mt-7 px-2.5 text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">

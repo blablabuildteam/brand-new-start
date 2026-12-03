@@ -66,6 +66,7 @@ export async function proxy(req: NextRequest) {
   if (isDemoUser(session)) {
     if (
       pathname.startsWith("/kosten") ||
+      pathname.startsWith("/kandidaten") ||
       pathname.startsWith("/ops") ||
       pathname.startsWith("/admin")
     ) {
