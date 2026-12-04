@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth";
 import { seedManagedAgencies } from "@/lib/agency";
 import { hasAiKey } from "@/lib/ai-client";
 import { hasApifyToken } from "@/lib/apify";
+import { clientName, opdrachtgeversOnly } from "@/lib/client-scope";
 import { hasDatabase } from "@/lib/db/client";
 import { isDemoUser } from "@/lib/demo-mode";
 import { demoSeedWatchlist } from "@/lib/opportunity";
@@ -33,6 +34,7 @@ const AgencyZ = z.object({
   aliases: z.array(z.string()).max(20).optional(),
   note: z.string().max(200).optional(),
   linkedinSlug: z.string().max(80).optional(),
+  size: z.enum(["groot", "middel", "klein", "boetiek"]).optional(),
   enabled: z.boolean(),
   custom: z.boolean().optional(),
   recruiters: z.array(RecruiterZ).max(30),
@@ -41,10 +43,11 @@ const AgencyZ = z.object({
 const Patch = z.object({
   name: z.string().min(1).max(40).optional(),
   market: z.string().min(1).max(40).optional(),
-  roles: z.array(z.string()).max(24).optional(),
+  roles: z.array(z.string()).max(40).optional(),
   requireContract: z.boolean().optional(),
   employmentKinds: z.array(z.enum(["zzp", "interim", "contract", "detachering"])).max(8).optional(),
-  agencies: z.array(AgencyZ).max(40).optional(),
+  agencies: z.array(AgencyZ).max(60).optional(),
+  excludeTerms: z.array(z.string().max(60)).max(80).optional(),
   bench: z.array(z.record(z.string(), z.unknown())).max(80).optional(),
 });
 
@@ -147,6 +150,8 @@ export async function GET() {
         }
       : undefined,
     user: { email: session.email, role: session.role },
+    scope: opdrachtgeversOnly() ? "opdrachtgevers" : "all",
+    clientName: clientName() || null,
   });
 }
 

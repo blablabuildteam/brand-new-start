@@ -49,6 +49,21 @@ const ACCOUNTS: Record<string, Account> = {
   },
 };
 
+/**
+ * Klant-login per deploy, alleen via env (de repo is publiek: geen klantadressen in code).
+ * CLIENT_EMAIL + CLIENT_PASSWORD; zonder wachtwoord in de env kan niemand inloggen.
+ */
+function accounts(): Record<string, Account> {
+  const email = process.env.CLIENT_EMAIL?.trim().toLowerCase();
+  if (!email || ACCOUNTS[email]) return ACCOUNTS;
+  return { ...ACCOUNTS, [email]: { role: "recruiter", passwordEnv: "CLIENT_PASSWORD", fallback: "" } };
+}
+
+/** Klant-deploy (CLIENT_EMAIL gezet): geen publieke demo-links op deze omgeving. */
+export function isClientDeploy() {
+  return Boolean(process.env.CLIENT_EMAIL?.trim());
+}
+
 function secret(): string | null {
   const fromEnv = process.env.AUTH_SECRET;
   if (fromEnv?.trim()) return fromEnv;
@@ -104,11 +119,13 @@ function normalizeEmail(email: string) {
 }
 
 export function listAccounts() {
-  return Object.entries(ACCOUNTS).map(([email, a]) => ({ email, role: a.role }));
+  return Object.entries(accounts())
+    .filter(([, a]) => !a.disabled)
+    .map(([email, a]) => ({ email, role: a.role }));
 }
 
 export function roleForEmail(email: string): UserRole | null {
-  return ACCOUNTS[normalizeEmail(email)]?.role ?? null;
+  return accounts()[normalizeEmail(email)]?.role ?? null;
 }
 
 export function authenticate(
@@ -116,10 +133,11 @@ export function authenticate(
   password: string
 ): SessionUser | null {
   const key = normalizeEmail(email);
-  const account = ACCOUNTS[key];
+  const account = accounts()[key];
   if (!account || account.disabled) return null;
+  if (isClientDeploy() && key === "demo@blablabuild.com") return null;
   const fromEnv = process.env[account.passwordEnv];
-  const expected = fromEnv?.trim() ? fromEnv : devFallbacksAllowed() ? account.fallback : null;
+  const expected = fromEnv?.trim() ? fromEnv : devFallbacksAllowed() && account.fallback ? account.fallback : null;
   if (!expected) {
     console.error(`${account.passwordEnv} ontbreekt: login voor ${key} staat uit.`);
     return null;
@@ -161,8 +179,11 @@ export async function verifySession(token: string | undefined): Promise<SessionU
     };
     if (Date.now() - data.t > 30 * 24 * 60 * 60 * 1000) return null;
     const email = normalizeEmail(data.email);
-    const role = ACCOUNTS[email]?.role || data.role || "recruiter";
-    if (!ACCOUNTS[email] || ACCOUNTS[email]!.disabled) return null;
+    const known = accounts();
+    const role = known[email]?.role || data.role || "recruiter";
+    if (!known[email] || known[email]!.disabled) return null;
+    // Klant-deploy: het publieke demo-account bestaat hier niet.
+    if (isClientDeploy() && email === "demo@blablabuild.com") return null;
     const demoSlug =
       email === "demo@blablabuild.com" && typeof data.demoSlug === "string" && data.demoSlug.trim()
         ? data.demoSlug.trim().toLowerCase()

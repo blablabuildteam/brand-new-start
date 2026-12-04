@@ -22,12 +22,17 @@ export type ManagedRecruiter = {
   enabled: boolean;
 };
 
+/** Grootte van een bureau (zichtbaar in Instellingen). */
+export type AgencySize = "groot" | "middel" | "klein" | "boetiek";
+export const AGENCY_SIZES: AgencySize[] = ["groot", "middel", "klein", "boetiek"];
+
 export type ManagedAgency = {
   id: string;
   name: string;
   aliases: string[];
   note?: string;
   linkedinSlug?: string;
+  size?: AgencySize;
   enabled: boolean;
   /** Zelf toegevoegd → mag verwijderd worden. */
   custom?: boolean;
@@ -140,6 +145,8 @@ export type HuntSettings = {
   requireContract: boolean;
   /** Bureaus + recruiters (aan/uit + zelf toevoegen). */
   agencies?: ManagedAgency[];
+  /** Woorden die een post uitsluiten, ook als een functie matcht (bv. "credit controller"). */
+  excludeTerms?: string[];
   /** Eigen ZZP-bench voor Voorstel-shortlist (geen fictieve namen). */
   bench?: BenchPerson[];
   /**
@@ -192,6 +199,10 @@ export function huntSettings(): HuntSettings {
 
 export function huntBench(): BenchPerson[] {
   return cache.bench?.length ? cache.bench : [];
+}
+
+export function huntExcludeTerms(): string[] {
+  return cache.excludeTerms || [];
 }
 
 export function huntRoles(): string[] {
@@ -263,7 +274,7 @@ export function normalizeManagedAgencies(raw: unknown): ManagedAgency[] | undefi
   if (raw === undefined) return undefined;
   if (!Array.isArray(raw)) return undefined;
   const out: ManagedAgency[] = [];
-  for (const item of raw.slice(0, 40)) {
+  for (const item of raw.slice(0, 60)) {
     if (!item || typeof item !== "object") continue;
     const o = item as Record<string, unknown>;
     const name = typeof o.name === "string" ? o.name.trim() : "";
@@ -290,6 +301,7 @@ export function normalizeManagedAgencies(raw: unknown): ManagedAgency[] | undefi
         typeof o.linkedinSlug === "string" && o.linkedinSlug.trim()
           ? o.linkedinSlug.trim().slice(0, 80)
           : undefined,
+      size: AGENCY_SIZES.includes(o.size as AgencySize) ? (o.size as AgencySize) : undefined,
       enabled: o.enabled !== false,
       custom: o.custom === true || id.startsWith("custom_"),
       recruiters,
@@ -300,7 +312,7 @@ export function normalizeManagedAgencies(raw: unknown): ManagedAgency[] | undefi
 
 function normalize(raw: Partial<HuntSettings> | null | undefined): HuntSettings {
   const roles = Array.isArray(raw?.roles)
-    ? [...new Set(raw.roles.map((r) => r.trim()).filter((r) => r.length >= 2))].slice(0, 24)
+    ? [...new Set(raw.roles.map((r) => r.trim()).filter((r) => r.length >= 2))].slice(0, 40)
     : DEFAULT_ROLES;
   return {
     name: (raw?.name || DEFAULT_HUNT.name).trim().slice(0, 40) || DEFAULT_HUNT.name,
@@ -309,6 +321,9 @@ function normalize(raw: Partial<HuntSettings> | null | undefined): HuntSettings 
     employmentKinds: normalizeKinds(raw?.employmentKinds),
     requireContract: raw?.requireContract !== false,
     agencies: normalizeManagedAgencies(raw?.agencies),
+    excludeTerms: Array.isArray(raw?.excludeTerms)
+      ? [...new Set(raw.excludeTerms.map((t) => String(t).trim().toLowerCase()).filter((t) => t.length >= 2))].slice(0, 80)
+      : undefined,
     bench: normalizeBenchPeople(raw?.bench),
     companyIds: normalizeIds(raw?.companyIds),
     agencyIds: normalizeIds(raw?.agencyIds),

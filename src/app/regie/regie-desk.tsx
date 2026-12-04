@@ -564,9 +564,7 @@ export default function RegieDesk({
                     <p className="text-[0.72rem] text-[var(--muted)]">
                       Met {proposal.shortlist.map((s) => s.person.name.split(" ")[0]).join(", ")}
                     </p>
-                  ) : (
-                    <p className="text-[0.72rem] text-[var(--muted)]">Zonder namen uit de bench</p>
-                  )}
+                  ) : null}
                 </div>
                 <div className="px-4 py-4">
                   <textarea

@@ -287,7 +287,7 @@ function webBlock(hits: SearchHit[]) {
     .join("\n\n");
 }
 
-const SYSTEM = `Je bent een senior IT-recruiter in Nederland. Je raadt welke eindklant (opdrachtgever) achter een LinkedIn-post van een bureau zit.
+const SYSTEM = `Je bent een senior recruiter in Nederland (IT, finance, techniek en andere vakgebieden). Je raadt welke eindklant (opdrachtgever) achter een LinkedIn-post van een bureau zit.
 Het bureau en andere bemiddelaars/detacheerders zijn NOOIT de eindklant.
 
 Stap 1 — Is dit een echte opdracht/vacature voor een klant? is_assignment=false ALLEEN bij: eigen personeel werven voor het bureau (recruiter, accountmanager, consultant bij het bureau), felicitaties, promotie, event, marktupdate, kandidaat-promotie ("beschikbaar: developer X").

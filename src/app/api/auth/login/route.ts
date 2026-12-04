@@ -1,6 +1,23 @@
 import { NextResponse } from "next/server";
 import { authenticate, authReady, COOKIE, signSession } from "@/lib/auth";
 import { logActivity } from "@/lib/activity-log";
+import { neon } from "@neondatabase/serverless";
+import { databaseUrl } from "@/lib/db/client";
+
+/** Brute force afremmen: max. 8 mislukte pogingen per mailadres per 15 minuten. */
+async function tooManyFailures(email: string) {
+  const url = databaseUrl();
+  if (!url || !email) return false;
+  try {
+    const rows = await neon(url)`
+      SELECT count(*)::int AS n FROM activity_events
+      WHERE kind = 'auth.login_failed' AND lower(actor_email) = ${email.toLowerCase()} AND at > now() - interval '15 minutes'
+    `;
+    return Number(rows[0]?.n || 0) >= 8;
+  } catch {
+    return false;
+  }
+}
 
 export async function POST(req: Request) {
   if (!authReady()) {
@@ -12,6 +29,13 @@ export async function POST(req: Request) {
   const body = (await req.json().catch(() => ({}))) as { email?: string; password?: string };
   const email = (body.email || "").trim();
   const password = body.password || "";
+
+  if (await tooManyFailures(email)) {
+    return NextResponse.json(
+      { error: "Te veel mislukte pogingen. Probeer het over een kwartier opnieuw." },
+      { status: 429 }
+    );
+  }
 
   const user = authenticate(email, password);
   if (!user) {

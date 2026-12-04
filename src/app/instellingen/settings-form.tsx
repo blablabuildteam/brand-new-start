@@ -857,12 +857,20 @@ export default function SettingsForm() {
                                 size="sm"
                               />
                               <span className="block text-sm font-semibold text-[var(--ink)]">{a.name}</span>
+                              {a.size ? (
+                                <span className="rounded-full border border-[var(--line)] px-2 py-0.5 text-[0.66rem] font-medium uppercase tracking-wide text-[var(--muted)]">
+                                  {a.size}
+                                </span>
+                              ) : null}
                             </span>
                             <span className="mt-0.5 block text-[0.72rem] text-[var(--muted)]">
                               {a.recruiters.filter((r) => r.enabled).length}/{a.recruiters.length}{" "}
                               recruiters aan
                               {a.custom ? " · zelf toegevoegd" : ""}
                             </span>
+                            {a.note ? (
+                              <span className="mt-0.5 block text-[0.72rem] text-[var(--muted)]">{a.note}</span>
+                            ) : null}
                           </span>
                         </label>
                         <div className="flex flex-wrap items-center gap-2">

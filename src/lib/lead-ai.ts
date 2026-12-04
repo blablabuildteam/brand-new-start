@@ -1,4 +1,5 @@
 import { researchEndClient } from "@/lib/end-client-research";
+import { clientDailyEurMax } from "@/lib/client-scope";
 import { INGEST_POLICY, SYNC_COST_PER_RUN } from "@/lib/costs";
 import { aiDaySlotsLeft, bumpAiDaySpend } from "@/lib/desk-meta";
 import { hasWebProof, leadSourceForAi, listAgencyLeads, reviewLead, saveAiGuess, saveAiMiss, type AgencyLead } from "@/lib/opportunity";
@@ -97,7 +98,7 @@ export async function autoIdentifyOpenLeads(opts: {
   maxAgeDays?: number;
 }) {
   const slots = await aiDaySlotsLeft({
-    maxEur: INGEST_POLICY.feedAutoAiDailyEurMax,
+    maxEur: Math.min(INGEST_POLICY.feedAutoAiDailyEurMax, clientDailyEurMax() ?? Infinity),
     eurPerRunHigh: SYNC_COST_PER_RUN.actions["ai-research"].eur.high,
   });
   const maxAge = opts.maxAgeDays ?? AI_MAX_AGE_DAYS;
@@ -130,7 +131,7 @@ export async function autoIdentifyOpenLeads(opts: {
   const worker = async () => {
     while (queue.length && Date.now() < opts.deadline) {
       const slotsNow = await aiDaySlotsLeft({
-        maxEur: INGEST_POLICY.feedAutoAiDailyEurMax,
+        maxEur: Math.min(INGEST_POLICY.feedAutoAiDailyEurMax, clientDailyEurMax() ?? Infinity),
         eurPerRunHigh: SYNC_COST_PER_RUN.actions["ai-research"].eur.high,
       });
       if (slotsNow.left <= 0) {

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { authReady, COOKIE, signSession, verifySession } from "@/lib/auth";
+import { authReady, COOKIE, isClientDeploy, signSession, verifySession } from "@/lib/auth";
 import { DEMO_EMAIL } from "@/lib/demo-mode";
 import { getDemoProspect } from "@/lib/demo-prospects";
 import { demoAnalyticsEnabled, recordDemoVisit } from "@/lib/demo-analytics";
@@ -13,6 +13,9 @@ export async function GET(req: Request) {
   const slug = (url.searchParams.get("slug") || "").trim().toLowerCase();
   const prospect = getDemoProspect(slug);
 
+  if (isClientDeploy()) {
+    return NextResponse.redirect(new URL("/login", req.url));
+  }
   if (!prospect || !authReady()) {
     return NextResponse.redirect(new URL("/demo", req.url));
   }

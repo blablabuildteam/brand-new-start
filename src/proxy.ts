@@ -1,10 +1,20 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { verifySession, COOKIE } from "@/lib/auth";
+import { verifySession, COOKIE, isClientDeploy } from "@/lib/auth";
 import { canSeePartnerDeal, isDemoUser } from "@/lib/demo-mode";
+import { clientBudgetBlock, isPaidApi, opdrachtgeversOnly } from "@/lib/client-scope";
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
+
+  // Klant-deploy: geen marketingsite, demo of hiring-pilot; meteen naar de werkruimte.
+  if (
+    isClientDeploy() &&
+    (pathname === "/" || pathname === "/demo" || pathname.startsWith("/demo/") || pathname.startsWith("/voor-hiring"))
+  ) {
+    const signedIn = await verifySession(req.cookies.get(COOKIE)?.value);
+    return NextResponse.redirect(new URL(signedIn ? "/leads" : "/login", req.url));
+  }
 
   if (
     pathname === "/" ||
@@ -52,6 +62,30 @@ export async function proxy(req: NextRequest) {
       return NextResponse.json({ error: "forbidden" }, { status: 403 });
     }
     return NextResponse.redirect(new URL("/radar", req.url));
+  }
+
+  // Eval-set draait veel AI: alleen admin.
+  if (pathname.startsWith("/api/research/eval") && session.role !== "admin") {
+    return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  }
+
+  // Klant-deploy met alleen de opdrachtgevers-kant: geen Kandidaten, en kosten alleen voor admin.
+  if (opdrachtgeversOnly()) {
+    const off =
+      pathname.startsWith("/kandidaten") ||
+      pathname.startsWith("/api/kandidaten") ||
+      (session.role !== "admin" &&
+        (pathname.startsWith("/kosten") || pathname.startsWith("/costs") || pathname.startsWith("/api/costs")));
+    if (off) {
+      if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Staat uit in deze omgeving." }, { status: 404 });
+      return NextResponse.redirect(new URL("/leads", req.url));
+    }
+  }
+
+  // Dagbudget voor de klant op alles wat geld kost (AI, Apify, Lusha).
+  if (req.method === "POST" && isPaidApi(pathname) && !isDemoUser(session)) {
+    const block = await clientBudgetBlock(session, { pathname, method: req.method });
+    if (block) return NextResponse.json({ error: block, message: block, budget: true }, { status: 429 });
   }
 
   if (pathname.startsWith("/admin") || pathname.startsWith("/api/admin")) {

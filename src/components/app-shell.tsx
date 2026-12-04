@@ -207,6 +207,8 @@ export function AppShell({
   const router = useRouter();
   const [name, setName] = useState("Recruitment Scout");
   const [user, setUser] = useState<ShellUser | null>(null);
+  const [scopeOnly, setScopeOnly] = useState(false);
+  const [clientLabel, setClientLabel] = useState<string | null>(null);
   const [demoProspect, setDemoProspect] = useState<DemoProspectInfo | null>(null);
   const [demoBanner, setDemoBanner] = useState(DEMO_BANNER);
   const [open, setOpen] = useState(false);
@@ -228,6 +230,8 @@ export function AppShell({
     type SettingsPayload = {
       name?: string;
       user?: ShellUser;
+      scope?: string;
+      clientName?: string | null;
       demoBanner?: string;
       demoProspect?: DemoProspectInfo | null;
     };
@@ -235,6 +239,8 @@ export function AppShell({
     if (cached) {
       if (cached.name) setName(cached.name);
       if (cached.user) setUser(cached.user);
+      if (cached.scope) setScopeOnly(cached.scope === "opdrachtgevers");
+      if (cached.clientName) setClientLabel(cached.clientName);
       if (cached.demoBanner) setDemoBanner(cached.demoBanner);
       if (cached.demoProspect) setDemoProspect(cached.demoProspect);
     }
@@ -242,6 +248,8 @@ export function AppShell({
       .then((j) => {
         if (j?.name) setName(j.name);
         if (j?.user) setUser(j.user);
+        if (j?.scope) setScopeOnly(j.scope === "opdrachtgevers");
+        if (j && "clientName" in j) setClientLabel(j.clientName || null);
         if (j?.demoBanner) setDemoBanner(j.demoBanner);
         if (j?.demoProspect) setDemoProspect(j.demoProspect);
         else if (j && "demoProspect" in j) setDemoProspect(null);
@@ -322,6 +330,8 @@ export function AppShell({
       </Link>
       {partner ? (
         <p className="rail-meta mt-1.5 px-1 text-[0.68rem] text-[var(--muted)]">{brandTag}</p>
+      ) : clientLabel && !demo ? (
+        <p className="rail-meta mt-1.5 px-1 text-[0.68rem] text-[var(--muted)]">Workspace · {clientLabel}</p>
       ) : demoProspect ? (
         <p className="rail-meta mt-1.5 flex items-center gap-1.5 px-1 text-[0.68rem] text-[var(--muted)]">
           <span
@@ -356,7 +366,7 @@ export function AppShell({
             <span className="rail-label">{l.label}</span>
           </Link>
         ))}
-        {user && !demo ? (
+        {user && !demo && !scopeOnly ? (
           <Link
             href="/kandidaten"
             data-rail="Kandidaten"
@@ -391,7 +401,7 @@ export function AppShell({
           <SideIcon kind="sync" on={current === "sync"} />
           <span className="rail-label">Sync</span>
         </Link>
-        {!demo ? (
+        {!demo && !(scopeOnly && user?.role !== "admin") ? (
           <Link
             href="/kosten"
             data-rail="Kosten"

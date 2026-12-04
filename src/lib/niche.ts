@@ -2,7 +2,7 @@
  * Contracting-kader: ingestelde rollen (Instellingen) + interne families voor matching.
  */
 
-import { huntRoles, huntSettings } from "@/lib/hunt";
+import { huntExcludeTerms, huntRoles, huntSettings } from "@/lib/hunt";
 
 export const NICHE = {
   id: "contracting-nl",
@@ -346,6 +346,7 @@ function roleNeedles(role: string): string[] {
 
 export function matchesRole(text: string): boolean {
   const t = text.toLowerCase();
+  if (huntExcludeTerms().some((x) => t.includes(x))) return false;
   const tc = compact(text);
   for (const role of huntRoles()) {
     for (const n of roleNeedles(role)) {
@@ -410,5 +411,8 @@ export function detectRoleLabel(text: string): string {
   if (family) {
     return ROLE_FAMILIES.find((f) => f.id === family)?.label || "IT contracting";
   }
+  // Ingestelde rollen (bijv. finance: Controller, CFO) gaan voor het IT-standaardlabel.
+  const own = huntRoles().find((role) => roleNeedles(role).some((n) => t.includes(n)));
+  if (own) return own;
   return "IT contracting";
 }
