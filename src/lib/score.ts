@@ -1,6 +1,7 @@
 import { createHash } from "crypto";
 import type { Signal } from "@/lib/db/schema";
 import { isExternalRole } from "@/lib/niche";
+import { fallbackRoleLabel } from "@/lib/desk-niche";
 
 export type ScoreFactor = { label: string; points: number; source?: string };
 
@@ -93,7 +94,7 @@ export function scoreSignals(
     opts.primary?.roleLabel ||
     companySignals.map((s) => s.roleLabel).find(Boolean) ||
     companySignals[0]?.roleLabel ||
-    "IT contracting";
+    fallbackRoleLabel();
 
   const hasContract = companySignals.some(signalIsExternalPlacement);
   if (hasContract) {

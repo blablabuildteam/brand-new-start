@@ -25,6 +25,7 @@ import type {
   SourceTier,
 } from "@/lib/research/types";
 import { hasWeb, makeBudget, multiSearch, scrapeBest, tierFor } from "@/lib/research/web";
+import { deskNiche } from "@/lib/desk-niche";
 
 /**
  * End-client Intelligence agent.
@@ -253,7 +254,7 @@ async function extractSignals(opts: {
   recruiter: string;
 }): Promise<{ signals: JobSignals | null; model: string; detail: string }> {
   const res = await aiJsonCompletion({
-    system: `Je bent een OSINT-analist voor Nederlandse IT-contracting.
+    system: `Je bent een OSINT-analist voor Nederlandse recruitment (${deskNiche()}).
 Je leest een (deels geanonimiseerde) bureau-vacature en haalt er harde signalen uit.
 Het bureau (${opts.agency}) is NOOIT de eindklant.
 
@@ -641,7 +642,7 @@ export async function researchEndClient(opts: {
   // ── Round 3: evidence-based ranking with mandatory falsification ──
   progress.start("analyze", scrapedCount ? `${scrapedCount} pagina’s gelezen` : undefined);
   const analyze = await aiJsonCompletion({
-    system: `Je doet End-client Intelligence voor NL IT-contracting: welke eindklant zit achter deze bureau-vacature?
+    system: `Je doet End-client Intelligence voor NL recruitment (${deskNiche()}): welke eindklant zit achter deze bureau-vacature?
 
 Productdoel: niet de naamlek (die is triviaal → factor explicit_name). Het product is anonieme
 vacatures met hoge zekerheid via onderscheidende publieke signalen.

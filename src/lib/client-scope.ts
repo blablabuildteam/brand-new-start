@@ -71,13 +71,15 @@ export async function spentTodayEur() {
   const aiUsd = (day.aiUsd || 0) + (day.webSearches || 0) * 0.01;
   const fcUsd = ((day.fcSearches || 0) + (day.fcScrapes || 0)) * 0.002;
   const syncs = await syncsToday();
+  const runs = await syncRunsToday();
   return {
-    eur: Math.round(((aiUsd + fcUsd) * USD_TO_EUR + syncs * APIFY_EUR_PER_SYNC) * 100) / 100,
+    eur: Math.round(((aiUsd + fcUsd) * USD_TO_EUR + runs * APIFY_EUR_PER_SYNC) * 100) / 100,
     syncs,
   };
 }
 
-async function syncsToday() {
+/** Losse runs (per bron) vandaag — voor de kostenschatting. */
+async function syncRunsToday() {
   const url = databaseUrl();
   if (!url) return 0;
   try {
@@ -86,6 +88,28 @@ async function syncsToday() {
       WHERE mode <> 'error'
         AND at >= (date_trunc('day', now() AT TIME ZONE 'Europe/Amsterdam') AT TIME ZONE 'Europe/Amsterdam')
         AND channel IN ('recruiter-feed', 'linkedin-jobs', 'indeed', 'freelance-nl')
+    `;
+    return Number(rows[0]?.n || 0);
+  } catch {
+    return 0;
+  }
+}
+
+/** Syncrondes vandaag (runs binnen 10 minuten van elkaar tellen als één). */
+async function syncsToday() {
+  const url = databaseUrl();
+  if (!url) return 0;
+  try {
+    // "Alle bronnen" = 3 runs vlak na elkaar; dat telt als één sync. Een nieuwe
+    // ronde begint pas na 10 minuten stilte.
+    const rows = await neon(url)`
+      SELECT count(*)::int AS n FROM (
+        SELECT at, lag(at) OVER (ORDER BY at) AS prev FROM sync_runs
+        WHERE mode <> 'error'
+          AND at >= (date_trunc('day', now() AT TIME ZONE 'Europe/Amsterdam') AT TIME ZONE 'Europe/Amsterdam')
+          AND channel IN ('recruiter-feed', 'linkedin-jobs', 'indeed', 'freelance-nl')
+      ) runs
+      WHERE prev IS NULL OR at - prev > interval '10 minutes'
     `;
     return Number(rows[0]?.n || 0);
   } catch {

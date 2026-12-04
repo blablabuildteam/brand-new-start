@@ -3,6 +3,7 @@
  */
 
 import { huntExcludeTerms, huntRoles, huntSettings } from "@/lib/hunt";
+import { fallbackRoleLabel, hasCustomNiche } from "@/lib/desk-niche";
 
 export const NICHE = {
   id: "contracting-nl",
@@ -373,6 +374,12 @@ export function detectFamily(text: string): RoleFamily | null {
 
 export function detectRoleLabel(text: string): string {
   const t = text.toLowerCase();
+  // Eigen vakgebied (bijv. finance): ingestelde functies eerst, anders pakken
+  // IT-woorden als "react" in "reactie" het label.
+  if (hasCustomNiche()) {
+    const own = huntRoles().find((role) => roleNeedles(role).some((n) => t.includes(n)));
+    return own || fallbackRoleLabel();
+  }
   const checks: [string, string][] = [
     ["agile coach", "Agile Coach"],
     ["scrum master", "Scrum Master"],
@@ -409,10 +416,10 @@ export function detectRoleLabel(text: string): string {
   }
   const family = detectFamily(t);
   if (family) {
-    return ROLE_FAMILIES.find((f) => f.id === family)?.label || "IT contracting";
+    return ROLE_FAMILIES.find((f) => f.id === family)?.label || fallbackRoleLabel();
   }
   // Ingestelde rollen (bijv. finance: Controller, CFO) gaan voor het IT-standaardlabel.
   const own = huntRoles().find((role) => roleNeedles(role).some((n) => t.includes(n)));
   if (own) return own;
-  return "IT contracting";
+  return fallbackRoleLabel();
 }

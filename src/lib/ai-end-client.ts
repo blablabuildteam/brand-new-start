@@ -3,6 +3,7 @@ import { isAgencyName, looksLikeIntermediary } from "@/lib/agency";
 import type { ClientGuess, Evidence } from "@/lib/end-client";
 import { leadStatusFromGuess } from "@/lib/end-client";
 import { aiJsonCompletion, hasAiKey, hasOpenAiKey } from "@/lib/ai-client";
+import { deskNiche } from "@/lib/desk-niche";
 
 export { hasAiKey, hasOpenAiKey };
 
@@ -79,7 +80,7 @@ export async function aiGuessEndClient(opts: {
 
   const blob = `${opts.title}\n\n${opts.text}`.slice(0, 6000);
 
-  const system = `Je helpt Nederlandse IT-contracting recruiters.
+  const system = `Je helpt Nederlandse recruiters (${deskNiche()}).
 Taak: raad de EINDklant (organisatie waar de ZZP'er/interim gaat werken) uit een bureau-vacature.
 Regels:
 - De poster/agency (${opts.agencyName}) is NOOIT de eindklant.

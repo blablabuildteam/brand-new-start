@@ -229,6 +229,14 @@ export async function POST(req: Request) {
   }
 
   if (action === "platforms" || action === "careers") {
+    // Careers-pagina's zijn een vaste IT-lijst; op een klant-deploy alleen admin.
+    const { isClientDeploy } = await import("@/lib/auth");
+    if (isClientDeploy() && !isAdmin(session)) {
+      return NextResponse.json(
+        { error: "niet beschikbaar", message: "Careers-sync staat uit in deze omgeving." },
+        { status: 403 }
+      );
+    }
     const schema = z.object({
       urls: z.array(z.string().url()).optional(),
       usePlatforms: z.boolean().optional(),

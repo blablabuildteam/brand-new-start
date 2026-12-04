@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { aiJsonCompletion, hasAiKey, hasOpenAiKey } from "@/lib/ai-client";
+import { deskNiche } from "@/lib/desk-niche";
 
 export type VacancyExtract = {
   endClientHint: string | null;
@@ -49,7 +50,7 @@ export async function aiExtractVacancy(opts: {
 
   const blob = `${opts.title}\n\n${opts.text}`.slice(0, 7000);
 
-  const system = `Je structureert NL IT-contracting vacatures voor recruiters.
+  const system = `Je structureert NL ${deskNiche()} vacatures voor recruiters.
 JSON keys: endClientHint, role, stack, mustHaves, location, start, duration, hours, rateHint, employment, summary, confidence.
 Regels:
 - endClientHint = organisatie waar de professional werkt (niet het bureau), of null.
