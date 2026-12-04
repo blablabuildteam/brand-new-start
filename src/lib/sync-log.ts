@@ -80,6 +80,19 @@ function toSyncRun(row: {
   };
 }
 
+/** Null-bytes en halve emoji (afgekapt surrogate-paar) weigert Postgres in jsonb. */
+function pgSafe(v: string) {
+  return v
+    .replace(/\u0000/g, "")
+    .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "");
+}
+
+function pgSafeHit<T extends Record<string, unknown>>(h: T): T {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(h)) out[k] = typeof v === "string" ? pgSafe(v) : v;
+  return out as T;
+}
+
 export async function recordSync(run: Omit<SyncRun, "id" | "at"> & { at?: string }) {
   const cleanHits = (run.hits || []).filter((h) => !h.kept || isCleanSyncHit(h));
   const keptClean = cleanHits.filter((h) => h.kept).length;
@@ -89,17 +102,19 @@ export async function recordSync(run: Omit<SyncRun, "id" | "at"> & { at?: string
     channel: run.channel,
     label: run.label,
     mode: run.mode,
-    detail: run.detail?.replace(/\u0000/g, "").slice(0, 500),
+    detail: run.detail ? pgSafe(run.detail.slice(0, 500)) : run.detail,
     fetched: run.fetched,
     kept: Math.min(run.kept, keptClean),
     skipped: run.skipped,
-    searched: run.searched?.slice(0, 24),
-    hits: cleanHits.slice(0, 40).map((h) => ({
-      ...h,
-      company: (h.company || "").replace(/\u0000/g, "").slice(0, 120),
-      title: (h.title || "").replace(/\u0000/g, "").slice(0, 160),
-      url: h.url ? String(h.url).slice(0, 400) : h.url,
-    })),
+    searched: run.searched?.slice(0, 24).map(pgSafe),
+    hits: cleanHits.slice(0, 40).map((h) =>
+      pgSafeHit({
+        ...h,
+        company: (h.company || "").slice(0, 120),
+        title: (h.title || "").slice(0, 160),
+        url: h.url ? String(h.url).slice(0, 400) : h.url,
+      })
+    ),
   };
 
   if (hasDatabase()) {

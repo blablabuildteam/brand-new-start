@@ -9,6 +9,8 @@ import { hasApifyToken, runApifyActor } from "@/lib/apify";
 import { INGEST_POLICY } from "@/lib/costs";
 import { loadDeskMeta, pushAlert, saveDeskMeta, type FeedCheck } from "@/lib/desk-meta";
 import { isVacancyPost, type LinkedInPost } from "@/lib/ingest/linkedin";
+import { hasCustomNiche } from "@/lib/desk-niche";
+import { huntSettings } from "@/lib/hunt";
 import { detectRoleLabel, looksLikePermanent, matchesRole } from "@/lib/niche";
 import {
   agencyFitOf,
@@ -129,15 +131,22 @@ function postTitle(text: string): string {
   return snippet;
 }
 
-function isRecruiterVacancyPost(text: string): boolean {
-  if (looksLikePermanent(text)) return false;
-  if (isVacancyPost(text)) return true;
+/** Typische bureau-recruiter taal. */
+const RECRUITER_HIRING_INTENT =
+  /zoek ik|zoeken we|zoeken wij|zijn we op zoek|op zoek naar|looking for|gezocht|vacature|opdrachtgever|opdrachtomschrijving|voor (een |deze )?positie|freelance |zzp|interim|inhuur|#vacature|#interim|#zzp|uurtarief|uren per week|start:\s*|inzet:/i;
+
+export function isRecruiterVacancyPost(text: string): boolean {
+  // Vaste banen alleen weg als de desk alleen inhuur zoekt (finance: vast én interim).
+  if (huntSettings().requireContract && looksLikePermanent(text)) return false;
   const t = text.toLowerCase();
+  // Eigen vakgebied: altijd een ingestelde functie in de post (en geen
+  // uitsluitwoord), zonder het IT-vangnet hieronder.
+  if (hasCustomNiche()) {
+    return matchesRole(t) && (isVacancyPost(t) || RECRUITER_HIRING_INTENT.test(t));
+  }
+  if (isVacancyPost(text)) return true;
   // Typische bureau-recruiter taal
-  const hiringIntent =
-    /zoek ik|zoeken we|zoeken wij|zijn we op zoek|op zoek naar|looking for|gezocht|vacature|opdrachtgever|opdrachtomschrijving|voor (een |deze )?positie|freelance |zzp|interim|inhuur|#vacature|#interim|#zzp|uurtarief|uren per week|start:\s*|inzet:/i.test(
-      t
-    );
+  const hiringIntent = RECRUITER_HIRING_INTENT.test(t);
   if (!hiringIntent) return false;
   // Rol in post óf software/contracting-keywords (bureau-posts noemen vaak .NET/Azure i.p.v. BA)
   if (matchesRole(t)) return true;
@@ -407,7 +416,7 @@ export async function syncRecruiterFeeds(opts?: {
             url: post.url,
             kept: false,
             isNew: false,
-            reason: looksLikePermanent(post.text)
+            reason: huntSettings().requireContract && looksLikePermanent(post.text)
               ? "vast dienstverband (interne werving)"
               : "geen vacature/kans-post",
           });
