@@ -272,8 +272,8 @@ function WhyBlock({ lead }: { lead: AgencyLead }) {
   );
 }
 
-/** Werkbakken eerst — afgehandeld secundair. */
-type Bucket = "confirm" | "needAi" | "doubt" | "confirmed" | "rejected" | "all";
+/** Eén werklijst ("Te doen"); afgehandeld is alleen een andere weergave. */
+type Bucket = "open" | "confirmed" | "rejected";
 
 /** Periode-filter bovenin — data blijft, jij kiest het venster. */
 type DayFilter = 7 | 14 | 20 | 30 | 60 | "all";
@@ -308,56 +308,42 @@ function withinDayFilter(l: AgencyLead, days: DayFilter) {
   return Date.now() - t <= days * 86_400_000;
 }
 
-const WORK_BUCKETS = ["confirm", "needAi", "doubt"] as const;
-const DONE_BUCKETS = ["confirmed", "rejected", "all"] as const;
+const BUCKETS = ["open", "confirmed", "rejected"] as const;
 
 const BUCKET_NL: Record<Bucket, string> = {
-  confirm: "Bevestigen",
-  needAi: "AI nodig",
-  doubt: "Twijfel",
+  open: "Te doen",
   confirmed: "Bevestigd",
-  rejected: "Weg",
-  all: "Alles",
+  rejected: "Weggezet",
 };
 
-/** Korte titel + zin voor de vaste hint onder de filterbalk (geen zwevende tip). */
-const BUCKET_HINT: Record<Bucket, { title: string; body: string }> = {
-  confirm: {
-    title: "Bevestigen",
-    body: "Sterk genoeg (≥80%) — check de naam en bevestig → Kansen.",
-  },
-  needAi: {
-    title: "AI nodig",
-    body: "Nog geen AI-gok — auto alleen op posts ≤15 dagen; oudere kun je handmatig AI’en of wegzetten.",
-  },
-  doubt: {
-    title: "Twijfel",
-    body: "AI was onzeker — check Waarom, bevestig zelf of zet weg.",
-  },
-  confirmed: {
-    title: "Bevestigd",
-    body: "Al bevestigd — staan op Kansen.",
-  },
-  rejected: {
-    title: "Weg",
-    body: "Afgewezen of geen opdracht.",
-  },
-  all: {
-    title: "Alles",
-    body: "Alle posts door elkaar.",
-  },
+const BUCKET_HINT: Record<Bucket, string> = {
+  open: "Per post één vraag: wie is de opdrachtgever? Klopt de naam → ✓ Bevestig. Nog onbekend → Zoek opdrachtgever. Niets voor jou → ✕.",
+  confirmed: "Bevestigd — deze staan op Kansen, waar je de hiring manager zoekt.",
+  rejected: "Weggezet — geen opdracht of niet voor jou. Openen en terugzetten kan altijd.",
 };
 
 function hasAiSignal(l: AgencyLead) {
   return Boolean(l.guess || l.aiMiss);
 }
 
-function bucketOf(l: AgencyLead): Exclude<Bucket, "all"> {
+function bucketOf(l: AgencyLead): Bucket {
   if (l.status === "confirmed") return "confirmed";
   if (l.status === "rejected") return "rejected";
-  if (l.status === "suggest") return "confirm";
-  if (!hasAiSignal(l)) return "needAi";
-  return "doubt";
+  return "open";
+}
+
+/** Groepen binnen "Te doen", in de volgorde waarin je ze afwerkt. */
+type Group = "check" | "find" | "unsure";
+const GROUPS: { id: Group; title: string; body: string }[] = [
+  { id: "check", title: "Opdrachtgever gevonden", body: "Klopt de naam? Bevestig, dan staat hij op Kansen." },
+  { id: "find", title: "Opdrachtgever nog onbekend", body: "Laat Scout de post lezen en de opdrachtgever zoeken." },
+  { id: "unsure", title: "Scout vond niets zeker", body: "Open de post om zelf een naam in te vullen, of zet hem weg." },
+];
+
+function groupOf(l: AgencyLead): Group {
+  if (l.guess?.name && (l.guess.confidence ?? 0) >= 45) return "check";
+  if (!hasAiSignal(l)) return "find";
+  return "unsure";
 }
 
 function statusShort(status: LeadStatus) {
@@ -467,7 +453,7 @@ function LeadCard({
         <span className="lead-row__title">{lead.title}</span>
         <span className="lead-row__sub">
           <span className={`lead-row__client ${client ? "" : "lead-row__client--none"}`}>
-            {client || (aiError ? "AI vond niets" : "Opdrachtgever onbekend")}
+            {client || (aiError || lead.aiMiss ? "Scout vond niets zeker" : "Opdrachtgever nog onbekend")}
           </span>
           <span className="lead-row__meta">{meta}</span>
         </span>
@@ -487,7 +473,7 @@ function LeadCard({
               label: e.origin ? `${e.label} · ${ORIGIN_NL[e.origin] || e.origin}` : e.label,
             }))}
           />
-        ) : (
+        ) : actionable ? null : (
           <span
             className={`ws-score shrink-0 ${lead.status === "confirmed" ? "ws-score--hot" : lead.status === "rejected" ? "ws-score--cold" : "ws-score--watch"}`}
             data-tip={statusWhy(lead)}
@@ -524,7 +510,11 @@ function LeadCard({
             className="lead-row__ai"
             title={`AI leest de post en zoekt de opdrachtgever · ${eurApprox(SYNC_COST_PER_RUN.actions["ai-research"].eur)}`}
           >
-            {aiBusy ? "Zoekt…" : aiQueued ? "Wacht…" : "AI zoeken"}
+            {aiBusy ? "Zoekt…" : aiQueued ? "Wacht…" : "Zoek opdrachtgever"}
+          </button>
+        ) : actionable ? (
+          <button type="button" onClick={onOpen} className="lead-row__ai" title="Open de post en vul zelf een naam in">
+            Bekijk
           </button>
         ) : null}
       </div>
@@ -812,7 +802,6 @@ export default function LeadsDesk({ initial }: { initial?: Payload }) {
   const [bucketPick, setBucketPick] = useState<Bucket | null>(null);
   const [dayFilter, setDayFilter] = useState<DayFilter>(20);
   /** Hover/focus op een bak → hint toont die uitleg; anders de actieve bak. */
-  const [hintBucket, setHintBucket] = useState<Bucket | null>(null);
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
   const [watchAgency, setWatchAgency] = useState<string | null>(null);
   const [hidden, setHidden] = useState<{ company: string; kind: HideKind } | null>(null);
@@ -921,35 +910,30 @@ export default function LeadsDesk({ initial }: { initial?: Payload }) {
   const hiddenByDays = (data?.live.length || 0) - inWindow.length;
 
   const counts = useMemo(() => {
-    const c: Record<Bucket, number> = {
-      confirm: 0,
-      needAi: 0,
-      doubt: 0,
-      confirmed: 0,
-      rejected: 0,
-      all: 0,
-    };
-    for (const l of inWindow) {
-      c.all += 1;
-      c[bucketOf(l)] += 1;
-    }
+    const c: Record<Bucket, number> = { open: 0, confirmed: 0, rejected: 0 };
+    for (const l of inWindow) c[bucketOf(l)] += 1;
     return c;
   }, [inWindow]);
-  const bucket: Bucket =
-    bucketPick ??
-    (counts.confirm ? "confirm" : counts.needAi ? "needAi" : counts.doubt ? "doubt" : "confirm");
-  const bucketHint = BUCKET_HINT[hintBucket ?? bucket];
+  const bucket: Bucket = bucketPick ?? "open";
 
   const matches = useMemo(() => {
     return (l: AgencyLead) => {
       if (!withinDayFilter(l, dayFilter)) return false;
-      if (bucket !== "all" && bucketOf(l) !== bucket) return false;
+      if (bucketOf(l) !== bucket) return false;
       if (watchAgency && l.agency.name.toLowerCase() !== watchAgency.toLowerCase()) return false;
       return true;
     };
   }, [bucket, watchAgency, dayFilter]);
 
-  const filteredLive = useMemo(() => (data ? data.live.filter(matches) : []), [data, matches]);
+  const filteredLive = useMemo(() => {
+    const rows = data ? data.live.filter(matches) : [];
+    if (bucket !== "open") return rows;
+    const order: Record<Group, number> = { check: 0, find: 1, unsure: 2 };
+    return rows
+      .map((l, i) => ({ l, i }))
+      .sort((a, b) => order[groupOf(a.l)] - order[groupOf(b.l)] || a.i - b.i)
+      .map((x) => x.l);
+  }, [data, matches, bucket]);
   const selected =
     [...(data?.live || [])].find((l) => l.id === pickedId) || filteredLive[0] || null;
 
@@ -1272,7 +1256,7 @@ export default function LeadsDesk({ initial }: { initial?: Payload }) {
                 <li>
                   <span className="ws-fold__n">1</span>
                   <span>
-                    Review — AI leest de post en zoekt dezelfde opdracht online terug. Jij bevestigt of wijst af.
+                    Opdrachtgever — Scout leest de post en zoekt online wie erachter zit. Klopt de naam, dan bevestig je; niets voor jou, dan zet je hem weg (✕).
                   </span>
                 </li>
                 <li>
@@ -1295,18 +1279,14 @@ export default function LeadsDesk({ initial }: { initial?: Payload }) {
 
           <div className={`lead-toolbar ${mobilePane === "detail" ? "max-lg:hidden" : ""}`}>
             <div className="lead-toolbar__row">
-              <div className="lead-seg" role="tablist" aria-label="Werkbakken">
-                {WORK_BUCKETS.map((b) => (
+              <div className="lead-seg" role="tablist" aria-label="Weergave">
+                {BUCKETS.map((b) => (
                   <button
                     key={b}
                     type="button"
                     role="tab"
                     aria-selected={bucket === b}
                     onClick={() => setBucketPick(b)}
-                    onMouseEnter={() => setHintBucket(b)}
-                    onMouseLeave={() => setHintBucket(null)}
-                    onFocus={() => setHintBucket(b)}
-                    onBlur={() => setHintBucket(null)}
                     className={`lead-seg__btn ${bucket === b ? "lead-seg__btn--on" : ""}`}
                   >
                     {BUCKET_NL[b]}
@@ -1314,37 +1294,6 @@ export default function LeadsDesk({ initial }: { initial?: Payload }) {
                   </button>
                 ))}
               </div>
-              <details
-                className={`lead-donefold ${(DONE_BUCKETS as readonly string[]).includes(bucket) ? "lead-donefold--on" : ""}`}
-              >
-                <summary className="lead-donefold__sum">
-                  {(DONE_BUCKETS as readonly string[]).includes(bucket) ? BUCKET_NL[bucket] : "Afgehandeld"}
-                  <span className="lead-seg__n">
-                    {data ? counts.confirmed + counts.rejected : "…"}
-                  </span>
-                </summary>
-                <div className="lead-donefold__body">
-                  {DONE_BUCKETS.map((b) => (
-                    <button
-                      key={b}
-                      type="button"
-                      onClick={(e) => {
-                        setBucketPick(b);
-                        const root = (e.currentTarget as HTMLElement).closest("details");
-                        if (root) root.open = false;
-                      }}
-                      onMouseEnter={() => setHintBucket(b)}
-                      onMouseLeave={() => setHintBucket(null)}
-                      onFocus={() => setHintBucket(b)}
-                      onBlur={() => setHintBucket(null)}
-                      className={`lead-donefold__item ${bucket === b ? "lead-donefold__item--on" : ""}`}
-                    >
-                      <span>{BUCKET_NL[b]}</span>
-                      <span className="lead-seg__n">{data ? counts[b] : "…"}</span>
-                    </button>
-                  ))}
-                </div>
-              </details>
               <div className="lead-toolbar__right">
                 <label className="lead-period">
                   <span className="lead-period__label">Geplaatst</span>
@@ -1378,11 +1327,7 @@ export default function LeadsDesk({ initial }: { initial?: Payload }) {
               </div>
             </div>
             <div className="lead-toolbar__hint" aria-live="polite">
-              <p className="lead-buckets__hint">
-                <strong>{bucketHint.title}</strong>
-                <span aria-hidden="true"> · </span>
-                {bucketHint.body}
-              </p>
+              <p className="lead-buckets__hint">{BUCKET_HINT[bucket]}</p>
               {hiddenByDays > 0 && dayFilter !== "all" ? (
                 <button type="button" className="lead-toolbar__more" onClick={() => setDayFilterPersist("all")}>
                   +{hiddenByDays} ouder
@@ -1511,7 +1456,21 @@ export default function LeadsDesk({ initial }: { initial?: Payload }) {
                 <div className="radar-scroll-pane__body">
                 {filteredLive.length ? (
                   <div>
-                    {filteredLive.map((l) => (
+                    {filteredLive.map((l, i) => {
+                      const g = bucket === "open" ? groupOf(l) : null;
+                      const head =
+                        g && (i === 0 || groupOf(filteredLive[i - 1]) !== g) ? GROUPS.find((x) => x.id === g) : null;
+                      const n = head ? filteredLive.filter((x) => groupOf(x) === g).length : 0;
+                      return (
+                      <div key={l.id}>
+                      {head ? (
+                        <div className="lead-group">
+                          <p className="lead-group__title">
+                            {head.title} <span className="lead-group__n">{n}</span>
+                          </p>
+                          <p className="lead-group__body">{head.body}</p>
+                        </div>
+                      ) : null}
                       <LeadCard
                         key={l.id}
                         lead={l}
@@ -1533,11 +1492,13 @@ export default function LeadsDesk({ initial }: { initial?: Payload }) {
                         onAiGuess={onAiGuess}
                         onHmSearch={onHmSearch}
                       />
-                    ))}
+                      </div>
+                      );
+                    })}
                   </div>
                 ) : data.live.length ? (
                   <p className="ws-empty">
-                    Niets in {BUCKET_NL[bucket].toLowerCase()}
+                    {bucket === "open" ? "Alles is afgewerkt" : `Niets ${BUCKET_NL[bucket].toLowerCase()}`}
                     {watchAgency ? " met dit filter" : ""}.
                   </p>
                 ) : error ? (

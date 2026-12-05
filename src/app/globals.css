@@ -1979,7 +1979,7 @@ button.radar-opp[aria-current="true"]:hover:not(:disabled) {
 /* Vaste kolommen: vinkje · titel/klant · score · actie · wegzetten — alles lijnt uit. */
 .lead-row {
   display: grid;
-  grid-template-columns: 2rem minmax(0, 1fr) 4.25rem 6.25rem 1.9rem;
+  grid-template-columns: 2rem minmax(0, 1fr) 4.25rem 8.75rem 1.9rem;
   align-items: center;
   column-gap: 0.5rem;
   padding-right: 0.65rem;
@@ -6610,4 +6610,32 @@ body:has(.desk-home--scout) {
   .app-body .ws-shell > * {
     flex-shrink: 0;
   }
+}
+
+/* Recruiter feed: groepskoppen binnen "Te doen" */
+.lead-group {
+  padding: 0.9rem 0.75rem 0.45rem 2.5rem;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--ink) 2.5%, transparent);
+}
+.lead-group__title {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 650;
+  color: var(--ink);
+}
+.lead-group__n {
+  margin-left: 0.3rem;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+.lead-group__body {
+  margin: 0.1rem 0 0;
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+.lead-row__ai {
+  white-space: nowrap;
 }
