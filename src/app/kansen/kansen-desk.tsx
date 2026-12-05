@@ -30,13 +30,26 @@ function bucketOf(row: CrmOpportunity): Bucket {
 }
 
 const FILTER_HINT: Record<Filter, string> = {
-  open: "Alles wat nog loopt — de knop rechts is steeds de volgende stap.",
+  open: "Elke kans staat in de groep van zijn volgende stap. De knop rechts doet die stap.",
   step2: "Opdrachtgever bekend, nog geen hiring manager.",
   step3: "Manager bekend, mail of telefoon ontbreekt nog.",
-  step4: "Klaar om te benaderen — stuur het bericht en zet daarna op Gecontacteerd.",
+  step4: "Klaar om te benaderen: stuur het bericht en zet daarna op Gecontacteerd.",
   contacted: "Bericht verstuurd of gebeld. Wordt het wat? Zet op Gewonnen met de dealwaarde.",
-  won: "Gesloten deals — wie, wanneer en voor hoeveel.",
+  won: "Gesloten deals: wie, wanneer en voor hoeveel.",
   lost: "Afgelegd. Terugzetten kan in de detail.",
+};
+
+/** Groepen in de ene lijst, in werkvolgorde. */
+const GROUP_ORDER: Bucket[] = ["step2", "step3", "step4", "contacted"];
+const GROUP_HEAD: Partial<Record<Bucket, { title: string; body: string }>> = {
+  step2: { title: "Manager zoeken", body: "Opdrachtgever bekend. Zoek manager haalt de namen van LinkedIn." },
+  step3: { title: "Mail/tel ophalen", body: "Manager bekend, mail of telefoon ontbreekt nog." },
+  step4: { title: "Klaar om te benaderen", body: "Stuur je bericht en zet de kans daarna op Gecontacteerd." },
+  contacted: { title: "Gecontacteerd", body: "Wordt het wat? Zet op Gewonnen met de dealwaarde, of leg af." },
+};
+const groupRank = (r: CrmOpportunity) => {
+  const i = GROUP_ORDER.indexOf(bucketOf(r));
+  return i < 0 ? 9 : i;
 };
 
 function eur(n: number) {
@@ -165,7 +178,7 @@ export default function KansenDesk({ initial }: { initial?: InitialCrm }) {
   const [hmAutoRan, setHmAutoRan] = useState(false);
   const [q, setQ] = useState("");
   const [bulkNote, setBulkNote] = useState<string | null>(null);
-  /** Zwak (kans-score < 55) staat standaard uit: anders staan DUO 51 of Booking 16/98 bovenaan Zoek manager. */
+  /** Zwak (kans-score < 55) staat standaard uit: anders staan DUO 51 of Booking 16% bovenaan Zoek manager. */
   const [showWeak, setShowWeak] = useState(false);
   /** pipeline = volgende stap eerst · fresh = nieuwste eerst. */
   const [sortBy, setSortBy] = useState<"pipeline" | "fresh">("pipeline");
@@ -359,8 +372,8 @@ export default function KansenDesk({ initial }: { initial?: InitialCrm }) {
         if (fc !== 0) return fc;
         return stepOf(a).n - stepOf(b).n;
       }
-      const as = stepOf(a).n;
-      const bs = stepOf(b).n;
+      const as = groupRank(a);
+      const bs = groupRank(b);
       if (as !== bs) return as - bs;
       return fresh(b).localeCompare(fresh(a));
     });
@@ -477,16 +490,6 @@ export default function KansenDesk({ initial }: { initial?: InitialCrm }) {
   }
 
   const nIn = (f: Filter) => items.filter((r) => inFilter(r, f)).length;
-  const workFilters: { id: Filter; label: string }[] = [
-    { id: "open", label: "Alles open" },
-    { id: "step2", label: "Zoek manager" },
-    { id: "step3", label: "Mail/tel" },
-    { id: "step4", label: "Bericht" },
-  ];
-  const outcomeFilters: { id: Filter; label: string }[] = [
-    { id: "contacted", label: "Gecontacteerd" },
-    { id: "won", label: "Gewonnen" },
-  ];
   const lostN = nIn("lost");
 
   const needsHm = filtered.filter((r) => !r.hiringManager && r.stage !== "won" && r.stage !== "lost").length;
@@ -515,7 +518,7 @@ export default function KansenDesk({ initial }: { initial?: InitialCrm }) {
               <a href="/radar" className="font-semibold text-[var(--ink)] underline underline-offset-2">
                 Jobboards
               </a>{" "}
-              haalt kans-score 55. Daarna loopt elke kans dezelfde vier stappen, en de knop rechts is altijd de
+              haalt kans-score 55%. Daarna loopt elke kans dezelfde vier stappen, en de knop rechts is altijd de
               eerstvolgende stap.
             </p>
             <ol className="ws-fold__steps">
@@ -550,8 +553,8 @@ export default function KansenDesk({ initial }: { initial?: InitialCrm }) {
             </ol>
             <p className="mt-3 text-[0.8rem] leading-relaxed text-[var(--muted)]">
               <strong className="font-semibold text-[var(--ink)]">Kans-score</strong> is de som van het bewijs dat
-              hier nú een contracting-opdracht ligt: een vacature die contract of ZZP noemt, meerdere bronnen, verse
-              posts, meer open rollen bij dezelfde klant. Max 98, vanaf 55 noemen we het warm. Open een rij en je
+              hier nú een opdracht ligt: meerdere bronnen, verse posts, meer open rollen bij dezelfde klant. Van 0
+              tot 100%, vanaf 55% noemen we het warm. Open een rij en je
               ziet precies welke punten er in zitten.
             </p>
           </div>
@@ -559,38 +562,13 @@ export default function KansenDesk({ initial }: { initial?: InitialCrm }) {
 
         <div className="kans-toolbar shrink-0">
           <div className="kans-toolbar__row">
-            <div className="lead-seg" role="tablist" aria-label="Werkbak">
-              {workFilters.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={filter === f.id}
-                  onClick={() => setFilterSafe(f.id)}
-                  className={`lead-seg__btn ${filter === f.id ? "lead-seg__btn--on" : ""}`}
-                >
-                  {f.label}
-                  <span className="lead-seg__n">{loading ? "…" : nIn(f.id)}</span>
-                </button>
-              ))}
-            </div>
-            <div className="lead-seg kans-toolbar__outcome" role="tablist" aria-label="Uitkomst">
-              {outcomeFilters.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={filter === f.id}
-                  onClick={() => setFilterSafe(f.id)}
-                  className={`lead-seg__btn ${filter === f.id ? "lead-seg__btn--on" : ""} ${
-                    f.id === "won" ? "kans-toolbar__won" : ""
-                  }`}
-                >
-                  {f.label}
-                  <span className="lead-seg__n">{loading ? "…" : nIn(f.id)}</span>
-                </button>
-              ))}
-            </div>
+            {filter !== "open" ? (
+              <button type="button" className="lead-back" onClick={() => setFilterSafe("open")}>
+                ← Terug naar de lijst
+              </button>
+            ) : (
+              <p className="lead-buckets__hint m-0">{FILTER_HINT.open}</p>
+            )}
             <div className="kans-toolbar__right">
               <label className="lead-period">
                 <span className="lead-period__label">Bron</span>
@@ -619,7 +597,7 @@ export default function KansenDesk({ initial }: { initial?: InitialCrm }) {
             </div>
           </div>
           <div className="lead-toolbar__hint">
-            <p className="lead-buckets__hint">{FILTER_HINT[filter]}</p>
+            {filter !== "open" ? <p className="lead-buckets__hint">{FILTER_HINT[filter]}</p> : null}
             {weakHidden > 0 || showWeak ? (
               <button
                 type="button"
@@ -632,7 +610,7 @@ export default function KansenDesk({ initial }: { initial?: InitialCrm }) {
             ) : null}
             {lostN && filter !== "lost" ? (
               <button type="button" className="lead-toolbar__more" onClick={() => setFilterSafe("lost")}>
-                {lostN} afgelegd
+                {lostN} afgelegd · bekijken
               </button>
             ) : null}
           </div>
@@ -777,8 +755,13 @@ export default function KansenDesk({ initial }: { initial?: InitialCrm }) {
 
             {!loading && filtered.length ? (
               <ul className="divide-y divide-[var(--line)]">
-                {filtered.map((row) => {
+                {filtered.map((row, i) => {
                   const on = active?.id === row.id;
+                  const grouped = filter === "open" && sortBy === "pipeline";
+                  const g = bucketOf(row);
+                  const head =
+                    grouped && (i === 0 || bucketOf(filtered[i - 1]) !== g) ? GROUP_HEAD[g] || null : null;
+                  const groupN = head ? filtered.filter((x) => bucketOf(x) === g).length : 0;
                   const step = stepOf(row);
                   const checked = picked.has(row.id);
                   const stepBusy =
@@ -786,7 +769,17 @@ export default function KansenDesk({ initial }: { initial?: InitialCrm }) {
                     (contactBusy && step.action === "contact" && on);
                   const rowWeak = isWeak(row);
                   return (
-                    <li key={row.id} className={on ? "bg-[var(--surface-2)]" : ""}>
+                    <li key={row.id} className={on ? "kans-li--on" : ""}>
+                      {head ? (
+                        <div className={`lead-group ${i === 0 ? "lead-group--first" : ""}`}>
+                          <div className="min-w-0">
+                            <p className="lead-group__title">
+                              {head.title} <span className="lead-group__n">{groupN}</span>
+                            </p>
+                            <p className="lead-group__body">{head.body}</p>
+                          </div>
+                        </div>
+                      ) : null}
                       <div
                         className={`kans-row ${on ? "kans-row--on" : ""} ${rowWeak ? "kans-row--weak" : ""}`}
                         data-demo-kans={row.id}

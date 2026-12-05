@@ -314,7 +314,7 @@ export function scoreSignals(
   }
 
   let kans = factors.reduce((a, f) => a + f.points, 0);
-  kans = Math.max(5, Math.min(98, kans));
+  kans = Math.max(5, Math.min(SCORE_MAX, kans));
 
   const status: "hot" | "warm" | "watch" | "cold" =
     kans >= 75 ? "hot" : kans >= 55 ? "warm" : kans >= 35 ? "watch" : "cold";
@@ -332,8 +332,8 @@ export function scoreSignals(
   return { kans, status, factors, sources, roleLabel, angle };
 }
 
-/** Score is opgetelde factoren, afgekapt op 98. */
-export const SCORE_MAX = 98;
+/** Score is opgetelde factoren, afgekapt op 100 en getoond als %, net als de zekerheid op Recruiter feed. */
+export const SCORE_MAX = 100;
 export const SCORE_THRESHOLDS = {
   hot: 75,
   warm: 55,
@@ -346,7 +346,7 @@ export const SCORE_THRESHOLDS = {
  */
 export const SCORE_METHOD = {
   intro:
-    "De kans-score is de som van bewijsfactoren (max 98). Bij elke sync of refresh herberekenen we die uit de signalen die er nu zijn. Versheidspunten kunnen dus dalen als een vacature ouder wordt; nieuwe vacatures, team-meldingen of extra bronnen kunnen de score verhogen.",
+    "De kans-score is de som van bewijsfactoren (0–100%). Bij elke sync of refresh herberekenen we die uit de signalen die er nu zijn. Versheidspunten kunnen dus dalen als een vacature ouder wordt; nieuwe vacatures, team-meldingen of extra bronnen kunnen de score verhogen.",
   bands: [
     {
       id: "hot",

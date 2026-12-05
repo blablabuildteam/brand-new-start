@@ -1489,7 +1489,7 @@ export default function LeadsDesk({ initial }: { initial?: Payload }) {
                       return (
                       <div key={l.id}>
                       {head ? (
-                        <div className="lead-group">
+                        <div className={`lead-group ${i === 0 ? "lead-group--first" : ""}`}>
                           <div className="min-w-0">
                             <p className="lead-group__title">
                               {head.title} <span className="lead-group__n">{n}</span>

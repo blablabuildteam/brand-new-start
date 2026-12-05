@@ -39,7 +39,7 @@ export function HomeOpportunityStage() {
           <span className="hero-radar__score-band">Warm</span>
           <span className="hero-radar__score-value">
             <strong>{find.score}</strong>
-            <span>/98</span>
+            <span>%</span>
           </span>
         </p>
       </div>

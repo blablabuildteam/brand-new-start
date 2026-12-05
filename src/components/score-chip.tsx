@@ -77,7 +77,7 @@ export function ScoreChip({
 
   const aria = percent
     ? `Zekerheid ${kans}%${label ? ` · ${label}` : ""}`
-    : `Score ${kans} van ${SCORE_MAX}${label ? ` · ${label}` : ""}`;
+    : `Kans ${kans}%${label ? ` · ${label}` : ""}`;
 
   return (
     <span
@@ -89,7 +89,7 @@ export function ScoreChip({
       <span className="ws-score__dot" aria-hidden />
       <span className="ws-score__value">
         <strong>{kans}</strong>
-        {!percent ? <span className="ws-score__max">/{SCORE_MAX}</span> : <span className="ws-score__max">%</span>}
+        <span className="ws-score__max">%</span>
       </span>
       {box && typeof document !== "undefined"
         ? createPortal(
@@ -103,8 +103,7 @@ export function ScoreChip({
               <span className="ws-score__pop-h">
                 {label || (percent ? "Zekerheid opdrachtgever" : "Kans-score")}
                 <span>
-                  {kans}
-                  {percent ? "%" : `/${SCORE_MAX}`}
+                  {kans}%
                 </span>
               </span>
               {rows.length ? (
@@ -119,11 +118,11 @@ export function ScoreChip({
               ) : null}
               {hint ? <span className="ws-score__pop-foot">{hint}</span> : null}
               {!hint && !percent && rows.length ? (
-                <span className="ws-score__pop-foot">Som van deze punten, max {SCORE_MAX}.</span>
+                <span className="ws-score__pop-foot">Som van deze punten, max {SCORE_MAX}%.</span>
               ) : null}
               {!hint && !rows.length && !percent ? (
                 <span className="ws-score__pop-foot">
-                  {SCORE_BAND[tone] || "Score"} · drempel warm {SCORE_THRESHOLDS.warm}+.
+                  {SCORE_BAND[tone] || "Score"} · warm vanaf {SCORE_THRESHOLDS.warm}%.
                 </span>
               ) : null}
             </span>,

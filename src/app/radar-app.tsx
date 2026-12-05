@@ -1534,13 +1534,13 @@ export default function RadarApp({
                 <span className="ws-fold__n">1</span>
                 <span>
                   <strong className="font-semibold text-[var(--ink)]">Kans-score</strong> — som van het bewijs
-                  (contract-taal, meerdere bronnen, versheid), max 98.
+                  (meerdere bronnen, versheid, meer open rollen), van 0 tot 100%.
                 </span>
               </li>
               <li>
                 <span className="ws-fold__n">2</span>
                 <span>
-                  <strong className="font-semibold text-[var(--ink)]">Vanaf 55</strong> — dan gaat de vacature
+                  <strong className="font-semibold text-[var(--ink)]">Vanaf 55%</strong> — dan gaat de vacature
                   automatisch naar{" "}
                   <a href="/kansen" className="font-semibold text-[var(--ink)] underline underline-offset-2">
                     Kansen

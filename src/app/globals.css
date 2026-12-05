@@ -1076,6 +1076,13 @@ button.radar-opp[aria-current="true"]:hover:not(:disabled) {
 .kans-row--on:hover {
   background: transparent;
 }
+.kans-li--on {
+  background: color-mix(in srgb, var(--surface-2) 70%, var(--ink) 9%);
+  box-shadow: inset 3px 0 0 var(--ink);
+}
+.kans-li--on .kans-row__title > :first-child {
+  font-weight: 700;
+}
 
 /* Zwakke kansen (score < 55) blijven in de rij, maar vragen geen aandacht. */
 .kans-row--weak {
@@ -6626,22 +6633,34 @@ body:has(.desk-home--scout) {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.9rem 0.75rem 0.45rem 2.5rem;
-  border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--ink) 2.5%, transparent);
+  margin-top: 1.5rem;
+  padding: 0.75rem 0.75rem 0.7rem 1rem;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 16%, var(--line));
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 16%, var(--line));
+  background: color-mix(in srgb, var(--surface) 88%, var(--ink) 5%);
+  box-shadow: inset 4px 0 0 var(--ink);
+}
+.lead-group--first {
+  margin-top: 0;
+  border-top: 0;
 }
 .lead-group__title {
   margin: 0;
-  font-size: 0.8rem;
-  font-weight: 650;
+  font-size: 0.9rem;
+  font-weight: 700;
   color: var(--ink);
 }
 .lead-group__n {
-  margin-left: 0.3rem;
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: var(--ink);
   font-family: var(--mono);
   font-size: 0.7rem;
-  font-weight: 500;
-  color: var(--muted);
+  font-weight: 600;
+  color: var(--surface);
+  vertical-align: 1px;
 }
 .lead-group__body {
   margin: 0.1rem 0 0;
