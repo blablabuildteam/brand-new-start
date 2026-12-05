@@ -99,7 +99,17 @@ export async function readRadarPayload(session: SessionUser) {
   if (isDemoUser(session)) return getDemoRadarPayload(session);
 
   const hunt = await loadHuntSettings();
-  const radarRows = await listRadar();
+  // Alles hieronder is onafhankelijk: tegelijk ophalen scheelt een rij round-trips.
+  const [radarRows, feedRows, recent, byChannel, permanentFiltered, agencySuggestions, leadData] =
+    await Promise.all([
+      listRadar(),
+      listSignals(24),
+      listSyncRuns(12),
+      lastSyncByChannel(),
+      countPermanentJobs(),
+      listAgencySuggestions().then((s) => s.length),
+      listAgencyLeads(),
+    ]);
   function withChannel<T extends { source: string; raw?: unknown }>(s: T) {
     const raw = s.raw && typeof s.raw === "object" ? (s.raw as Record<string, unknown>) : null;
     const channel =
@@ -116,16 +126,8 @@ export async function readRadarPayload(session: SessionUser) {
       signals: o.signals.map(withChannel),
     })),
   }));
-  const feedRows = await listSignals(24);
   const feed = feedRows.map(withChannel);
-  const recent = await listSyncRuns(12);
   const last = recent[0] || (await lastSyncOverall());
-  const byChannel = await lastSyncByChannel();
-  const [permanentFiltered, agencySuggestions, leadData] = await Promise.all([
-    countPermanentJobs(),
-    listAgencySuggestions().then((s) => s.length),
-    listAgencyLeads(),
-  ]);
   /**
    * Contract-vacatures van bureaus: geen eindklant in de tekst, maar wel het
    * bewijs dat er ergens budget is. Hier kun je de eindklant laten uitzoeken.
@@ -145,9 +147,10 @@ export async function readRadarPayload(session: SessionUser) {
       aiMiss: l.aiMiss || null,
       facts: l.facts,
     }));
+  const radarStats = await stats(radarRows);
   return {
     user: { email: session.email, role: session.role },
-    stats: await stats(radarRows),
+    stats: radarStats,
     radar,
     agencyOpenings,
     feed,

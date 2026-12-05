@@ -7,7 +7,6 @@ import { CompanyMark } from "@/components/company-mark";
 import { ScoreChip, scoreTone } from "@/components/score-chip";
 import { DismissButton } from "@/components/dismiss-button";
 import { CompanyHideMenu, HiddenNote, type HideKind } from "@/components/company-hide-menu";
-import { LuckyShotsFold } from "@/components/lucky-shots";
 import { resolveCompanyLogo } from "@/lib/company-logo";
 import { AppShell } from "@/components/app-shell";
 import { RememberedFold } from "@/components/remembered-fold";
@@ -1730,7 +1729,6 @@ export default function RadarApp({
             </p>
           </div>
         )}
-        {!live && user ? <LuckyShotsFold className={mobilePane === "detail" ? "max-lg:hidden" : ""} /> : null}
 
         {showPanel && live ? (
           <section className={`ws-panel mb-0 shrink-0 ${mobilePane === "detail" ? "max-lg:hidden" : ""}`}>
