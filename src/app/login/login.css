@@ -150,3 +150,36 @@
     transform: none;
   }
 }
+
+/* Inloggen → desk laden: altijd zichtbaar dat er iets gebeurt. */
+.login-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+}
+.login-spinner {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 999px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: login-spin 0.7s linear infinite;
+  flex: none;
+}
+.login-status {
+  margin-top: 0.6rem;
+  font-size: 0.85rem;
+  color: var(--lp-soft);
+  text-align: center;
+}
+@keyframes login-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-spinner {
+    animation-duration: 2s;
+  }
+}

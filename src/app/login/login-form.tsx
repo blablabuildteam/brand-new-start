@@ -19,25 +19,41 @@ export default function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  /** Na een geslaagde login: desk laden — laat zien dat er iets gebeurt. */
+  const [entering, setEntering] = useState(false);
 
   const partner = partnerForEmail(email);
   const toAdminDemos = next.startsWith("/admin/demos");
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
+    if (loading || entering) return;
     setLoading(true);
     setError("");
-    const res = await fetch("/api/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
-    });
-    setLoading(false);
-    if (!res.ok) {
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
-      setError(data.error || "Login mislukt");
+    let res: Response;
+    try {
+      res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim(), password }),
+      });
+    } catch {
+      setLoading(false);
+      setError("Geen verbinding met de server. Check je internet en probeer het opnieuw.");
       return;
     }
+    if (!res.ok) {
+      setLoading(false);
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      const host = typeof window !== "undefined" ? window.location.host : "";
+      setError(
+        res.status === 401
+          ? `Onjuiste e-mail of wachtwoord voor ${host || "deze omgeving"}. Let op hoofdletters en spaties.`
+          : data.error || "Login mislukt"
+      );
+      return;
+    }
+    setEntering(true);
     router.replace(next);
     router.refresh();
   }
@@ -106,9 +122,26 @@ export default function LoginForm() {
 
           {error ? <p className="login-error">{error}</p> : null}
 
-          <button type="submit" disabled={loading} className="lp-btn lp-btn--primary login-submit">
-            {loading ? "Bezig…" : toAdminDemos ? "Naar demo-activiteit" : "Naar de desk"}
+          <button
+            type="submit"
+            disabled={loading || entering}
+            aria-busy={loading || entering}
+            className="lp-btn lp-btn--primary login-submit"
+          >
+            {loading || entering ? <span className="login-spinner" aria-hidden /> : null}
+            {entering
+              ? "Ingelogd · desk laden…"
+              : loading
+                ? "Inloggen…"
+                : toAdminDemos
+                  ? "Naar demo-activiteit"
+                  : "Naar de desk"}
           </button>
+          {entering ? (
+            <p className="login-status" role="status">
+              Gelukt. Je werkruimte wordt geopend, dit duurt een paar seconden.
+            </p>
+          ) : null}
 
           <a
             href="https://blablabuild.com"
