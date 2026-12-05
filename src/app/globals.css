@@ -2983,9 +2983,17 @@ button.radar-opp[aria-current="true"]:hover:not(:disabled) {
 .lead-row:last-child {
   border-bottom: 0;
 }
-.lead-row--open,
-.lead-row--on {
+.lead-row--open {
   background: var(--surface-2);
+}
+/* Geselecteerde post: duidelijk anders dan hover — streep links + sterkere tint. */
+.lead-row--on,
+.lead-row--on:hover {
+  background: color-mix(in srgb, var(--surface-2) 70%, var(--ink) 9%);
+  box-shadow: inset 3px 0 0 var(--ink);
+}
+.lead-row--on .lead-row__title {
+  font-weight: 650;
 }
 .lead-row__head {
   display: contents;
@@ -6614,6 +6622,10 @@ body:has(.desk-home--scout) {
 
 /* Recruiter feed: groepskoppen binnen "Te doen" */
 .lead-group {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
   padding: 0.9rem 0.75rem 0.45rem 2.5rem;
   border-bottom: 1px solid var(--line);
   background: color-mix(in srgb, var(--ink) 2.5%, transparent);
@@ -6638,4 +6650,61 @@ body:has(.desk-home--scout) {
 }
 .lead-row__ai {
   white-space: nowrap;
+}
+.lead-group__act {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* Recruiter feed: melding na bevestigen, terug-knop en weggezet-link */
+.lead-done {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0 0 0.75rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, var(--line));
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 0.82rem;
+  color: var(--ink);
+}
+.lead-done__go {
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.lead-done__x {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.lead-back {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+.lead-rejected-link {
+  display: block;
+  width: 100%;
+  padding: 0.8rem 0.75rem;
+  border: 0;
+  background: transparent;
+  text-align: center;
+  font-size: 0.74rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+.lead-rejected-link:hover {
+  color: var(--ink);
+  text-decoration: underline;
 }

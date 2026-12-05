@@ -1,4 +1,5 @@
 import { isAgencyName } from "@/lib/agency";
+import { hasCustomNiche } from "@/lib/desk-niche";
 import type { ResearchReport } from "@/lib/research/types";
 
 /** memory = door de desk bevestigd; history = eerdere AI-vondst bij dezelfde recruiter. */
@@ -268,9 +269,9 @@ function hay(text: string) {
 }
 
 function hasWord(h: string, needle: string) {
-  const n = needle.toLowerCase();
-  if (n.length <= 3) return new RegExp(`(^|[^a-z0-9])${n}([^a-z0-9]|$)`).test(h);
-  return h.includes(n);
+  // Altijd hele woorden: anders vindt "Politie" een treffer in "geopolitieke".
+  const n = needle.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^a-z0-9])${n}([^a-z0-9]|$)`).test(h);
 }
 
 function placesInHay(h: string): string[] {
@@ -409,6 +410,29 @@ function referencedClient(title: string): { client: Client; quote: string } | nu
   return { client: cat, quote: title.slice(0, 120) };
 }
 
+const TITLE_SLOT_NOT_A_CLIENT =
+  /\b(regio|omgeving|interim|opdracht|vacature|controller|finance|financial|manager|director|directeur|cfo|fp&a|engineer|developer|consultant|specialist|medewerker|freelance|zzp|hybride|remote|fulltime|parttime|uur|per|maand|bruto)\b|€/i;
+const NL_PLACE =
+  /^(amsterdam|rotterdam|den haag|utrecht|eindhoven|breda|tilburg|gouda|dordrecht|schiedam|leiden|delft|arnhem|nijmegen|zwolle|groningen|den bosch|'s-hertogenbosch|amersfoort|haarlem|botlek|waalhaven|randstad|nederland|zuid-holland|noord-holland|brabant|gelderland|schiphol|hoofddorp|emmeloord|almere|lelystad|zaandam|alkmaar|venlo|maastricht|heerlen|enschede|hengelo|deventer|apeldoorn|ede|veenendaal|zeist|houten|nieuwegein|woerden|alphen aan den rijn|gorinchem|oss|tiel|helmond|roosendaal|bergen op zoom|waalwijk|capelle aan den ijssel|barendrecht|ridderkerk|papendrecht|zoetermeer|leiderdorp|vast dienstverband)$/i;
+/** Sector- of soortwoorden in het bedrijfsvak zijn geen naam ("Productiebedrijf", "Installatietechniek"). */
+const SECTOR_WORD =
+  /^(?:\S*(?:bedrijf|techniek|organisatie|instelling|industrie|branche|sector|dienstverlener|dienstverlening|handel|groothandel|zorg|overheid|gemeente|corporatie|fonds|onderneming|scale-?up|start-?up|familiebedrijf|multinational|mkb)\S*)(?:\s|$)/i;
+
+/**
+ * Titels als "Business Controller · Maqqie · Rotterdam": het tweede vak is het
+ * bedrijf (leeg bij anonieme posts: "Finance Manager · · Schiedam").
+ */
+function clientFromTitleSlot(title: string): string | null {
+  // "Rol · · Stad" (leeg vak) moet leeg blijven, dus splitsen op de stip zelf.
+  const parts = title.split("·").map((p) => p.trim());
+  if (parts.length < 3) return null;
+  const slot = parts[1]!;
+  if (slot.length < 2 || slot.length > 40) return null;
+  if (!/[A-Z]/.test(slot) || slot === slot.toUpperCase()) return null;
+  if (TITLE_SLOT_NOT_A_CLIENT.test(slot) || NL_PLACE.test(slot) || SECTOR_WORD.test(slot) || isAgencyName(slot)) return null;
+  return slot;
+}
+
 export function guessEndClient(opts: { title?: string; text: string }): ClientGuess | null {
   const blob = `${opts.title || ""}\n${opts.text}`;
   const h = hay(blob);
@@ -432,6 +456,16 @@ export function guessEndClient(opts: { title?: string; text: string }): ClientGu
     });
   }
 
+  const titled = clientFromTitleSlot(opts.title || "");
+  if (titled && !named) {
+    add(catalogMatch(titled)?.name || titled, {
+      label: "De titel noemt de opdrachtgever",
+      quote: titled,
+      weight: 92,
+      origin: "post",
+    });
+  }
+
   const referenced = referencedClient(opts.title || "");
   if (referenced) {
     add(referenced.client.name, {
@@ -451,6 +485,9 @@ export function guessEndClient(opts: { title?: string; text: string }): ClientGu
       }
     }
 
+    // De klantcatalogus is voor IT gebouwd; op een eigen vakgebied (finance, …)
+    // zijn losse woorden als "Rotterdam" + "haven" ruis, geen hypothese.
+    if (hasCustomNiche()) continue;
     const hits = c.tags.filter((t) => hasWord(h, t));
     if (hits.length < 2) continue;
 

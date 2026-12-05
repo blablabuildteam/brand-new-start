@@ -308,8 +308,6 @@ function withinDayFilter(l: AgencyLead, days: DayFilter) {
   return Date.now() - t <= days * 86_400_000;
 }
 
-const BUCKETS = ["open", "confirmed", "rejected"] as const;
-
 const BUCKET_NL: Record<Bucket, string> = {
   open: "Te doen",
   confirmed: "Bevestigd",
@@ -317,9 +315,9 @@ const BUCKET_NL: Record<Bucket, string> = {
 };
 
 const BUCKET_HINT: Record<Bucket, string> = {
-  open: "Per post één vraag: wie is de opdrachtgever? Klopt de naam → ✓ Bevestig. Nog onbekend → Zoek opdrachtgever. Niets voor jou → ✕.",
+  open: "Klopt de opdrachtgever? ✓ Naar Kansen: daar zoek je de hiring manager. Niets voor jou? ✕ en hij is weg.",
   confirmed: "Bevestigd — deze staan op Kansen, waar je de hiring manager zoekt.",
-  rejected: "Weggezet — geen opdracht of niet voor jou. Openen en terugzetten kan altijd.",
+  rejected: "Weggezet: geen opdracht of niet voor jou. Scout leert hiervan. Per ongeluk weggezet? Open de post en zet hem terug.",
 };
 
 function hasAiSignal(l: AgencyLead) {
@@ -332,15 +330,37 @@ function bucketOf(l: AgencyLead): Bucket {
   return "open";
 }
 
+function foldName(s: string) {
+  return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+/** De recruiter noemt de opdrachtgever zelf — geen anonieme post, geen gok. */
+function namedInPost(l: AgencyLead) {
+  const name = l.guess?.name?.trim();
+  if (!name || (l.guess?.confidence ?? 0) < 45) return false;
+  const why = `${l.guess?.summary || ""} ${(l.guess?.evidence || []).map((e) => e.label).join(" ")}`;
+  // Alleen labels die over de NAAM gaan — "deze zin staat letterlijk in de post" telt niet.
+  if (/naam staat in de post|naamlek|titel noemt de opdrachtgever|de naam .{2,60} staat letterlijk in de post|vacature noemt de opdrachtgever/i.test(why)) return true;
+  const hay = ` ${foldName(`${l.title} ${l.summary}`)} `;
+  const core = foldName(name.replace(/\(.*?\)/g, "").replace(/\b(b\.?v\.?|n\.?v\.?|group|groep|nederland|benelux|international)\b/gi, ""));
+  return core.length >= 3 && hay.includes(` ${core} `);
+}
+
 /** Groepen binnen "Te doen", in de volgorde waarin je ze afwerkt. */
-type Group = "check" | "find" | "unsure";
+type Group = "named" | "check" | "find" | "unsure";
 const GROUPS: { id: Group; title: string; body: string }[] = [
-  { id: "check", title: "Opdrachtgever gevonden", body: "Klopt de naam? Bevestig, dan staat hij op Kansen." },
+  {
+    id: "named",
+    title: "Naam staat in de post",
+    body: "Geen gok: de recruiter noemt de opdrachtgever zelf. Zet ze in één keer op Kansen.",
+  },
+  { id: "check", title: "Opdrachtgever gevonden", body: "Klopt de naam? ✓ Naar Kansen, daar zoek je de hiring manager." },
   { id: "find", title: "Opdrachtgever nog onbekend", body: "Laat Scout de post lezen en de opdrachtgever zoeken." },
   { id: "unsure", title: "Scout vond niets zeker", body: "Open de post om zelf een naam in te vullen, of zet hem weg." },
 ];
 
 function groupOf(l: AgencyLead): Group {
+  if (namedInPost(l)) return "named";
   if (l.guess?.name && (l.guess.confidence ?? 0) >= 45) return "check";
   if (!hasAiSignal(l)) return "find";
   return "unsure";
@@ -500,7 +520,7 @@ function LeadCard({
                 ✓
               </span>
             )}
-            Bevestig
+            Naar Kansen
           </button>
         ) : quickAi ? (
           <button
@@ -731,7 +751,7 @@ function LeadDetail({
             title={`Bevestig ${client} → naar Kansen, daar kun je de hiring manager zoeken`}
           >
             {confirming ? <BtnSpinner /> : null}
-            {confirming ? "Bevestigen" : "Bevestig → Kansen"}
+            {confirming ? "Bevestigen" : "✓ Bevestig → naar Kansen"}
           </button>
           <button
             type="button"
@@ -797,6 +817,8 @@ export default function LeadsDesk({ initial }: { initial?: Payload }) {
   const pumpRef = useRef<() => void>(() => undefined);
   const [hmId, setHmId] = useState<string | null>(null);
   const [hmNote, setHmNote] = useState<string | null>(null);
+  /** Net bevestigd: blijf in de lijst, met een link naar de kans op Kansen. */
+  const [doneNote, setDoneNote] = useState<{ id: string; name: string } | null>(null);
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [mobilePane, setMobilePane] = useState<"list" | "detail">("list");
   const [bucketPick, setBucketPick] = useState<Bucket | null>(null);
@@ -928,7 +950,7 @@ export default function LeadsDesk({ initial }: { initial?: Payload }) {
   const filteredLive = useMemo(() => {
     const rows = data ? data.live.filter(matches) : [];
     if (bucket !== "open") return rows;
-    const order: Record<Group, number> = { check: 0, find: 1, unsure: 2 };
+    const order: Record<Group, number> = { named: 0, check: 1, find: 2, unsure: 3 };
     return rows
       .map((l, i) => ({ l, i }))
       .sort((a, b) => order[groupOf(a.l)] - order[groupOf(b.l)] || a.i - b.i)
@@ -1007,7 +1029,7 @@ export default function LeadsDesk({ initial }: { initial?: Payload }) {
     try {
       await postReview(id, action, clientName);
       if (action === "confirmed" && !opts?.stay) {
-        router.push(kansenHref(`crm_bureau_${id}`, { hm: true }));
+        setDoneNote({ id, name: (clientName || "").trim() || "De opdrachtgever" });
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "opslaan mislukt");
@@ -1068,12 +1090,12 @@ export default function LeadsDesk({ initial }: { initial?: Payload }) {
       ? `ca. €${eurFormat(Math.round(aiUnit.low * bulkAiIds.length * 100) / 100)}–${eurFormat(Math.round(aiUnit.high * bulkAiIds.length * 100) / 100)}`
       : null;
 
-  async function runBulkConfirm() {
-    if (!bulkConfirmRows.length || busy) return;
+  async function runBulkConfirm(rows: AgencyLead[] = bulkConfirmRows) {
+    if (!rows.length || busy) return;
     setBusy(true);
     setError(null);
     let failed = 0;
-    for (const l of bulkConfirmRows) {
+    for (const l of rows) {
       const name = clientNameOf(l, clientDrafts[l.id]);
       setConfirmId(l.id);
       try {
@@ -1085,7 +1107,7 @@ export default function LeadsDesk({ initial }: { initial?: Payload }) {
     setConfirmId(null);
     setBusy(false);
     clearPick();
-    if (failed) setError(`${failed} van ${bulkConfirmRows.length} niet bevestigd.`);
+    if (failed) setError(`${failed} van ${rows.length} niet bevestigd.`);
   }
 
   async function runBulkReject() {
@@ -1279,21 +1301,11 @@ export default function LeadsDesk({ initial }: { initial?: Payload }) {
 
           <div className={`lead-toolbar ${mobilePane === "detail" ? "max-lg:hidden" : ""}`}>
             <div className="lead-toolbar__row">
-              <div className="lead-seg" role="tablist" aria-label="Weergave">
-                {BUCKETS.map((b) => (
-                  <button
-                    key={b}
-                    type="button"
-                    role="tab"
-                    aria-selected={bucket === b}
-                    onClick={() => setBucketPick(b)}
-                    className={`lead-seg__btn ${bucket === b ? "lead-seg__btn--on" : ""}`}
-                  >
-                    {BUCKET_NL[b]}
-                    <span className="lead-seg__n">{data ? counts[b] : "…"}</span>
-                  </button>
-                ))}
-              </div>
+              {bucket === "rejected" ? (
+                <button type="button" className="lead-back" onClick={() => setBucketPick("open")}>
+                  ← Terug naar de lijst
+                </button>
+              ) : null}
               <div className="lead-toolbar__right">
                 <label className="lead-period">
                   <span className="lead-period__label">Geplaatst</span>
@@ -1391,9 +1403,9 @@ export default function LeadsDesk({ initial }: { initial?: Payload }) {
                     className="btn-ghost btn-tool"
                     disabled={busy}
                     onClick={() => void runBulkConfirm()}
-                    title="Bevestig geselecteerde opdrachtgevers — blijven in de lijst (geen sprong naar Kansen)"
+                    title="Zet de geselecteerde opdrachtgevers op Kansen; jij blijft in de lijst"
                   >
-                    Bevestig · {bulkConfirmRows.length}
+                    ✓ {bulkConfirmRows.length} naar Kansen
                   </button>
                 ) : null}
                 {bulkRejectIds.length ? (
@@ -1427,6 +1439,19 @@ export default function LeadsDesk({ initial }: { initial?: Payload }) {
 
           {error ? <p className="mb-3 text-sm text-[var(--warn)]">{error}</p> : null}
           {hmNote ? <p className="mb-3 text-sm text-[var(--accent)]">{hmNote}</p> : null}
+          {doneNote ? (
+            <p className="lead-done" role="status">
+              <span>
+                ✓ <strong>{doneNote.name}</strong> staat op Kansen.
+              </span>
+              <Link href={kansenHref(`crm_bureau_${doneNote.id}`, { hm: true })} className="lead-done__go">
+                Hiring manager zoeken →
+              </Link>
+              <button type="button" className="lead-done__x" aria-label="Sluiten" onClick={() => setDoneNote(null)}>
+                ×
+              </button>
+            </p>
+          ) : null}
 
           {!data ? (
             <p className="text-sm text-[var(--muted)]">Laden…</p>
@@ -1465,10 +1490,23 @@ export default function LeadsDesk({ initial }: { initial?: Payload }) {
                       <div key={l.id}>
                       {head ? (
                         <div className="lead-group">
-                          <p className="lead-group__title">
-                            {head.title} <span className="lead-group__n">{n}</span>
-                          </p>
-                          <p className="lead-group__body">{head.body}</p>
+                          <div className="min-w-0">
+                            <p className="lead-group__title">
+                              {head.title} <span className="lead-group__n">{n}</span>
+                            </p>
+                            <p className="lead-group__body">{head.body}</p>
+                          </div>
+                          {g === "named" && n > 1 ? (
+                            <button
+                              type="button"
+                              className="lead-row__confirm lead-group__act"
+                              disabled={busy}
+                              onClick={() => void runBulkConfirm(filteredLive.filter((x) => groupOf(x) === "named"))}
+                              title="Bevestig alle posts waarin de recruiter de opdrachtgever zelf noemt"
+                            >
+                              ✓ Alle {n} naar Kansen
+                            </button>
+                          ) : null}
                         </div>
                       ) : null}
                       <LeadCard
@@ -1495,11 +1533,21 @@ export default function LeadsDesk({ initial }: { initial?: Payload }) {
                       </div>
                       );
                     })}
+                    {bucket === "open" && counts.rejected > 0 ? (
+                      <button type="button" className="lead-rejected-link" onClick={() => setBucketPick("rejected")}>
+                        {counts.rejected} weggezet · bekijken
+                      </button>
+                    ) : null}
                   </div>
                 ) : data.live.length ? (
                   <p className="ws-empty">
                     {bucket === "open" ? "Alles is afgewerkt" : `Niets ${BUCKET_NL[bucket].toLowerCase()}`}
                     {watchAgency ? " met dit filter" : ""}.
+                    {bucket === "open" && counts.rejected > 0 ? (
+                      <button type="button" className="lead-rejected-link" onClick={() => setBucketPick("rejected")}>
+                        {counts.rejected} weggezet · bekijken
+                      </button>
+                    ) : null}
                   </p>
                 ) : error ? (
                   <div className="ws-empty">
