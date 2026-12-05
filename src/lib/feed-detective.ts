@@ -310,8 +310,11 @@ Elke aanwijzing ("clue"):
 - why: één zin in gewone taal waarom dit naar die klant wijst
 
 Antwoord in het Nederlands, kort. JSON:
-{"is_assignment":boolean,"not_assignment_reason":string|null,"client":string|null,"confidence":0-100,"summary":string,"clues":[{"quote":string,"source":string,"why":string}],"alternatives":[{"name":string,"confidence":number,"why_lower":string}],"check":string}
-summary = één zin: "X, omdat …". check = wat de recruiter kan navragen/checken om zeker te zijn. Max 4 clues, max 2 alternatives.`;
+{"is_assignment":boolean,"not_assignment_reason":string|null,"client":string|null,"confidence":0-100,"searchable":boolean,"summary":string,"clues":[{"quote":string,"source":string,"why":string}],"alternatives":[{"name":string,"confidence":number,"why_lower":string}],"check":string}
+summary = één zin: "X, omdat …". check = wat de recruiter kan navragen/checken om zeker te zijn. Max 4 clues, max 2 alternatives.
+searchable = heeft online zoeken nog zin? Kijk wat de post écht onderscheidt.
+true bij: een (deel)naam, product, merk of dienst die maar weinig bedrijven hebben; eigenaar (familiebedrijf, private equity, beursgenoteerd, buitenlandse moeder met land); bedrijventerrein, haven of wijk samen met een sector; omzet, aantal medewerkers of vestigingen; een referentiecode; of een lange, specifieke zin die zo van de werken-bij-pagina kan komen.
+false bij: alleen een algemene omschrijving ("mooie groeiende organisatie", "internationale organisatie", "zakelijke dienstverlener", "technische organisatie") met een stad of regio, eventueel salaris, uren, auto of thuiswerken. Die combinatie past bij honderden bedrijven en zoeken levert dan niets op.`;
 
 type RawClue = { quote?: string; source?: string; why?: string };
 type RawVerdict = {
@@ -319,6 +322,8 @@ type RawVerdict = {
   not_assignment_reason?: string | null;
   client?: string | null;
   confidence?: number;
+  /** Heeft zelf zoeken zin? false = te anoniem, dan slaan we de dure webronde over. */
+  searchable?: boolean;
   summary?: string;
   clues?: RawClue[];
   alternatives?: { name?: string; confidence?: number; why_lower?: string }[];
@@ -650,8 +655,12 @@ ${webBlock(hits)}`;
 
   let calibrated = raw ? calibrate({ raw, post, hits, memory: opts.memory, role: roleInfo }) : null;
 
+  // Post zonder enige onderscheidende aanwijzing: zelf zoeken kost ~€0,20 en levert niets op.
+  const tooAnonymous = Boolean(raw) && !raw?.client && raw?.searchable === false;
+  if (tooAnonymous) route = `${route} · te anoniem om te zoeken`;
+
   // Niet bewezen? Laat Claude zelf doorzoeken, zoals ChatGPT: originele vacature, dan de manager.
-  if (opts.webSearch !== false && !(calibrated && (calibrated.webProof || calibrated.confidence >= 85))) {
+  if (!tooAnonymous && opts.webSearch !== false && !(calibrated && (calibrated.webProof || calibrated.confidence >= 85))) {
     const cal = calibrated;
     const web = await aiWebResearch({
       system: WEB_SYSTEM,
