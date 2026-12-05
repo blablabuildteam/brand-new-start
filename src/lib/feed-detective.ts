@@ -3,6 +3,7 @@ import { isAgencyName, looksLikeIntermediary } from "@/lib/agency";
 import type { ClientContact, ClientGuess, Evidence, EvidenceOrigin } from "@/lib/end-client";
 import { hasWeb, makeBudget, multiSearch, tierFor, webScrape } from "@/lib/research/web";
 import type { SearchHit } from "@/lib/research/types";
+import { hasCustomNiche } from "@/lib/desk-niche";
 
 export { plainLinkedIn } from "@/lib/plain-text";
 
@@ -55,7 +56,10 @@ export function agencySites(names: (string | null | undefined)[]) {
 export type FeedVerdict =
   | { kind: "client"; guess: ClientGuess; model: string; detail: string }
   | { kind: "not-assignment"; reason: string; model: string }
-  | { kind: "unknown"; detail: string; model: string; check?: string };
+  | { kind: "unknown"; detail: string; model: string; check?: string; candidates?: FeedCandidate[] };
+
+/** Namen die het kunnen zijn, als Scout niets zeker vond. De recruiter kiest. */
+export type FeedCandidate = { name: string; confidence: number | null; why: string };
 
 const CAP = {
   nameInPost: 96,
@@ -296,6 +300,7 @@ Stap 2 — Zo ja: welke organisatie? Gebruik alles:
 - letterlijke naam, afkorting, programmanaam, systeemnaam, gebouw, plaats, sector, schaal ("miljoenen klanten"), jargon
 - je kennis van de Nederlandse markt (wie zit waar, wie gebruikt welk platform, welke programma's lopen waar)
 - [W] zoekresultaten: dezelfde opdracht bij een ander bureau of op de site van de klant noemt vaak de naam
+- [W]-resultaten die beginnen met "Jobboard:" zijn vacatures die een werkgever nu zelf online heeft, met dezelfde functie. Staat er "letterlijk dezelfde zinnen", dan is dat vrijwel zeker de klant. Anders is het een hint: kies hem alleen als er nóg iets klopt (sector, pakket, omvang, rapportagelijn); functie + plaats alleen is te weinig.
 - [G] bekende klanten van dit bureau: recruiters werken vaak jaren voor dezelfde paar klanten. Zelfde recruiter + zelfde soort rol/platform/plaats als een [G]-post is een sterke aanwijzing.
 - Finance-, HR- en andere niet-IT-posts noemen zelden techniek; daar zijn de aanwijzingen: sector en producten, omzet, aantal medewerkers of vestigingen, eigenaar (familiebedrijf, private equity, beursgenoteerd, buitenlandse moeder), het pakket (AFAS, Exact, SAP, Navision), bedrijventerrein of wijk, en aan wie de functie rapporteert.
 Noem alleen een echte organisatienaam, nooit "een grote bank" of "een overheidsorganisatie".
@@ -306,7 +311,7 @@ confidence: 85+ alleen als de naam in de post, een [W]-resultaat of een [G]-klan
 
 Elke aanwijzing ("clue"):
 - quote: kort en LETTERLIJK overgenomen uit de post of uit een [W]-resultaat
-- source: "post", "W1".."W8", "G1".."G6", of "kennis" (eigen marktkennis, geen bron)
+- source: "post", "W1".."W10", "G1".."G6", of "kennis" (eigen marktkennis, geen bron)
 - why: één zin in gewone taal waarom dit naar die klant wijst
 
 Antwoord in het Nederlands, kort. JSON:
@@ -465,6 +470,8 @@ export function calibrate(opts: {
   memory: FeedMemory[];
   /** When set, a web hit only proves the client if it is about the same kind of job. */
   role?: { title: string; stack: string[]; city: string | null };
+  /** Jobboard-vacatures van werkgevers: strong = overgenomen tekst (bewijs), weak = alleen functie + plaats (hint). */
+  board?: { strong: Set<string>; weak: Set<string> };
 }): { name: string; confidence: number; evidence: Evidence[]; basis: string; webProof: boolean } | null {
   const name = (opts.raw.client || "").trim().replace(/\s+/g, " ");
   if (!isRealName(name)) return null;
@@ -473,6 +480,9 @@ export function calibrate(opts: {
 
   // Hard web proof = client in title/host (not partner-in-body) + same role in title.
   const proves = (hit: SearchHit) =>
+    opts.board?.strong.has(hit.url)
+      ? hitNamesClient(hit, name)
+      : !opts.board?.weak.has(hit.url) &&
     !NOT_USEFUL_URL.test(hit.url) &&
     !isListingPage(hit) &&
     hitNamesClient(hit, name) &&
@@ -578,6 +588,25 @@ export function calibrate(opts: {
   return { name, confidence, evidence: evidence.sort((a, b) => b.weight - a.weight), basis, webProof };
 }
 
+function candidatesFrom(
+  verdict: RawVerdict,
+  board: { company?: string; why?: string }[],
+  agency: string
+): FeedCandidate[] {
+  const out: FeedCandidate[] = [];
+  const add = (name: string | undefined | null, confidence: number | null, why: string) => {
+    const n = (name || "").trim();
+    if (!n || !isRealName(n) || isAgencyName(n) || looksLikeIntermediary(n) || fold(n) === fold(agency)) return;
+    if (out.some((c) => fold(c.name) === fold(n))) return;
+    out.push({ name: n, confidence, why: clip(why, 140) });
+  };
+  for (const a of verdict.alternatives || []) {
+    add(a.name, typeof a.confidence === "number" ? Math.min(44, a.confidence) : null, a.why_lower || "Genoemd door Scout als mogelijkheid");
+  }
+  for (const b of board) add(b.company, null, b.why || "Zoekt zelf dezelfde functie");
+  return out.slice(0, 4);
+}
+
 export async function identifyFeedClient(opts: {
   title: string;
   text: string;
@@ -592,6 +621,8 @@ export async function identifyFeedClient(opts: {
   /** Claude mag zelf zoeken als de eerste ronde niets bewijst (standaard aan). */
   webSearch?: boolean;
   webSearchMax?: number;
+  /** Werkgevers met dezelfde functie op een jobboard (eigen data, gratis). */
+  boardHits?: { hit: SearchHit; strong: boolean; company?: string; why?: string }[];
 }): Promise<FeedVerdict> {
   if (!hasAiKey()) return { kind: "unknown", detail: "ANTHROPIC_API_KEY ontbreekt", model: "" };
 
@@ -616,6 +647,24 @@ export async function identifyFeedClient(opts: {
     hits = (await multiSearch(queries, budget, { perQuery: 5 }))
       .filter((h) => !NOT_USEFUL_URL.test(h.url))
       .slice(0, 8);
+
+    // De vacature op de site van het bureau zelf is vaak langer dan de post en
+    // noemt dan plaats, omvang, sector of pakket. Snippets missen dat; één scrape (~€0,002).
+    const own = site ? hits.find((h) => h.url.includes(site) && !isListingPage(h)) : null;
+    if (own) {
+      budget.maxScrapes = 1;
+      const md = await webScrape(own.url, budget, 9000);
+      if (md) {
+        own.description = clip(cleanPost(md).replace(/\s+/g, " "), 1800);
+        own.title = `Vacature op de site van het bureau: ${own.title}`;
+      }
+    }
+  }
+
+  const board = { strong: new Set<string>(), weak: new Set<string>() };
+  for (const b of opts.boardHits || []) (b.strong ? board.strong : board.weak).add(b.hit.url);
+  if (opts.boardHits?.length) {
+    hits = [...opts.boardHits.map((b) => b.hit), ...hits].slice(0, 10);
   }
 
   const hint =
@@ -653,7 +702,7 @@ ${webBlock(hits)}`;
     };
   }
 
-  let calibrated = raw ? calibrate({ raw, post, hits, memory: opts.memory, role: roleInfo }) : null;
+  let calibrated = raw ? calibrate({ raw, post, hits, memory: opts.memory, role: roleInfo, board }) : null;
 
   // Post zonder enige onderscheidende aanwijzing: zelf zoeken kost ~€0,20 en levert niets op.
   const tooAnonymous = Boolean(raw) && !raw?.client && raw?.searchable === false;
@@ -679,7 +728,7 @@ ${webBlock(hits)}`;
           .map((s) => ({ title: s.title, url: s.url, description: "", tier: tierFor(s.url) })),
       ];
       citeByUrl(webRaw, allHits);
-      const second = calibrate({ raw: webRaw, post, hits: allHits, memory: opts.memory, role: roleInfo });
+      const second = calibrate({ raw: webRaw, post, hits: allHits, memory: opts.memory, role: roleInfo, board });
       const better =
         second &&
         (!cal ||
@@ -731,6 +780,7 @@ ${webBlock(hits)}`;
       kind: "unknown",
       detail: `${clip(verdict.summary || "Geen opdrachtgever te herleiden uit de post of online", 240)} (${route})`,
       check: verdict.check ? clip(verdict.check, 220) : undefined,
+      candidates: candidatesFrom(verdict, opts.boardHits || [], opts.agencyName),
       model,
     };
   }
@@ -741,7 +791,7 @@ ${webBlock(hits)}`;
   if (!cal.webProof && cal.confidence >= 55 && cal.confidence < 85 && hasWeb()) {
     const budget = makeBudget("standard");
     budget.maxSearches = 1;
-    const q = `"${cal.name}" ${roleCore(opts.title)} ${opts.city || ""} freelance opdracht`.replace(/\s+/g, " ").trim();
+    const q = `"${cal.name}" ${roleCore(opts.title)} ${opts.city || ""} ${hasCustomNiche() ? "vacature" : "freelance opdracht"}`.replace(/\s+/g, " ").trim();
     const check = (await multiSearch([q], budget, { perQuery: 6 })).filter(
       (h) => !NOT_USEFUL_URL.test(h.url) && !isListingPage(h)
     );

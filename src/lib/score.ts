@@ -62,6 +62,8 @@ export type ScoreOptions = {
   directClient?: boolean;
   /** Recruiter-feed posts whose client resolved to this company. */
   feedMatches?: FeedClientMatch[];
+  /** Desk plaatst ook vast (Instellingen: vaste banen niet uitsluiten). Een open vacature telt dan zelf als kans. */
+  permanentOk?: boolean;
 };
 
 export type FeedClientMatch = { agency: string; roleLabel: string; confirmed: boolean };
@@ -150,9 +152,20 @@ export function scoreSignals(
     });
   }
 
-  if (opts.directClient && hasContract) {
+  // Desk die ook vast plaatst (bv. finance): een open vacature in je functie is zelf de kans,
+  // ook zonder contracttaal. Iets lager dan interim, zodat interim voorgaat.
+  const openJob = !hasContract && opts.permanentOk && companySignals.some((s) => s.source === "job-type");
+  if (openJob) {
     factors.push({
-      label: "Externe contract-rol op jobboard (geen bureau)",
+      label: "Open vacature in jouw functie",
+      points: 30,
+      source: "job-type",
+    });
+  }
+
+  if (opts.directClient && (hasContract || openJob)) {
+    factors.push({
+      label: hasContract ? "Externe contract-rol op jobboard (geen bureau)" : "Werkgever zoekt zelf (geen bureau ertussen)",
       points: 10,
       source: "job-type",
     });
@@ -239,8 +252,8 @@ export function scoreSignals(
     factors.push({
       label:
         siblings === 1
-          ? "Nog 1 andere open contracting-kans bij dit bedrijf"
-          : `Nog ${siblings} andere open contracting-kansen bij dit bedrijf`,
+          ? "Nog 1 andere open rol bij dit bedrijf"
+          : `Nog ${siblings} andere open rollen bij dit bedrijf`,
       points: Math.min(12, 6 + (siblings - 1) * 3),
       source: "job-type",
     });
@@ -327,7 +340,9 @@ export function scoreSignals(
         : "Staat al als interim/ZZP/contract in de markt — snelle pitch."
     : tenders.length
       ? "Award/project binnen — capaciteit vullen met SM/agile delivery."
-      : "Nog geen hard contract-bewijs in de tekst — check de vacature of wacht op een sterker signaal.";
+      : openJob
+        ? "Werkgever zoekt zelf: bied een kandidaat aan of pitch interim zolang de plek openstaat."
+        : "Nog geen hard contract-bewijs in de tekst — check de vacature of wacht op een sterker signaal.";
 
   return { kans, status, factors, sources, roleLabel, angle };
 }

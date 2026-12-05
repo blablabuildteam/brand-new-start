@@ -67,7 +67,11 @@ export function isPlaceholderCompany(name: string): boolean {
     n.startsWith("freelance.nl ") ||
     n === "via freelance.nl" ||
     n === "indeed" ||
-    n === "linkedin"
+    n === "linkedin" ||
+    // Scrape-restje van een logo-alt in plaats van de bedrijfsnaam.
+    n === "afdelingslogo" ||
+    n === "bedrijfslogo" ||
+    n === "company logo"
   ) {
     return true;
   }
@@ -126,6 +130,8 @@ type OpeningBundle = {
  */
 function isPermanentJob(s: Signal): boolean {
   if (s.source !== "job-type") return false;
+  // Desk die ook vast plaatst: niets wegfilteren.
+  if (!huntSettings().requireContract) return false;
   const raw = s.raw && typeof s.raw === "object" ? (s.raw as Record<string, unknown>) : {};
   if (raw.permanentWatch === true) return true;
   const emp = typeof raw.employmentType === "string" ? raw.employmentType : "";
@@ -756,6 +762,7 @@ export async function listRadar() {
           siblingOpenings: bundle.siblingOpenings,
           directClient: true,
           feedMatches,
+          permanentOk: !huntSettings().requireContract,
         });
         const org = orgContextFromSignals(bundle.signals);
         const approach = buildApproach({
@@ -829,7 +836,7 @@ export async function listRadar() {
         angle:
           withHm.length === 1
             ? best.angle
-            : `${withHm.length} contract-mogelijkheden bij dit bedrijf — score per opening.`,
+            : `${withHm.length} open rollen bij dit bedrijf — score per opening.`,
         sources: [...new Set(withHm.flatMap((o) => o.sources))],
         factors: best.factors,
         updatedAt: withHm.reduce(

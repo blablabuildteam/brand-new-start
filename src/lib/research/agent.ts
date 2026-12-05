@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { aiJsonCompletion, hasAiKey } from "@/lib/ai-client";
-import { identifyFeedClient, type FeedMemory } from "@/lib/feed-detective";
+import { identifyFeedClient, type FeedCandidate, type FeedMemory } from "@/lib/feed-detective";
 import { isAgencyName } from "@/lib/agency";
 import { extractVacancyFacts, guessEndClient, type ClientGuess, type Evidence } from "@/lib/end-client";
 import { findRelatedJobs, relatedJobsBlock, type RelatedJob } from "@/lib/research/corpus";
+import { boardMatches } from "@/lib/research/board-match";
 import {
   buildRulesOnlyResult,
   buildSerpConfirmResult,
@@ -468,6 +469,7 @@ export async function researchEndClient(opts: {
   detail: string;
   report: ResearchReport | null;
   notAssignment?: string;
+  candidates?: FeedCandidate[];
 }> {
   const depth: ResearchDepth = opts.depth || "standard";
   const blob = `${opts.title}\n\n${opts.text}`.slice(0, 8000);
@@ -492,6 +494,7 @@ export async function researchEndClient(opts: {
   if (depth !== "deep") {
     progress.start("read");
     const facts = extractVacancyFacts(`${opts.title}\n${opts.text}`);
+    const boardHits = await boardMatches({ title: opts.title, text: opts.text, city: facts.location }).catch(() => []);
     const verdict = await identifyFeedClient({
       title: opts.title,
       text: opts.text,
@@ -502,6 +505,7 @@ export async function researchEndClient(opts: {
       city: facts.location,
       memory: opts.memory || [],
       rulesHint: prior,
+      boardHits,
     });
     progress.done();
     if (verdict.kind === "not-assignment") {
@@ -519,6 +523,7 @@ export async function researchEndClient(opts: {
         model: verdict.model,
         detail: verdict.check ? `${verdict.detail} · Check: ${verdict.check}` : verdict.detail,
         report: null,
+        candidates: verdict.candidates,
       };
     }
     return { guess: verdict.guess, model: verdict.model, detail: verdict.detail, report: null };

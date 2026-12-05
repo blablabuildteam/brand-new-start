@@ -52,7 +52,12 @@ export type AgencyLead = {
   hiringManagerTitle?: string | null;
   hiringManagerUrl?: string | null;
   /** AI heeft gezocht zonder resultaat: waarom niet. */
-  aiMiss?: { detail: string; notAssignment: boolean; at: string } | null;
+  aiMiss?: {
+    detail: string;
+    notAssignment: boolean;
+    at: string;
+    candidates?: { name: string; confidence: number | null; why: string }[];
+  } | null;
 };
 
 type Review = {
@@ -547,9 +552,21 @@ export function feedMemoryFor(lead: AgencyLead, all: AgencyLead[]): FeedMemory[]
     .slice(0, 6);
 }
 
-export async function saveAiMiss(id: string, detail: string, notAssignment: boolean) {
+export async function saveAiMiss(
+  id: string,
+  detail: string,
+  notAssignment: boolean,
+  candidates?: { name: string; confidence: number | null; why: string }[]
+) {
   await saveDeskMeta({
-    aiMisses: { [id]: { at: new Date().toISOString(), detail: detail.slice(0, 240), notAssignment } },
+    aiMisses: {
+      [id]: {
+        at: new Date().toISOString(),
+        detail: detail.slice(0, 240),
+        notAssignment,
+        ...(candidates?.length ? { candidates: candidates.slice(0, 4) } : {}),
+      },
+    },
   });
 }
 
@@ -557,7 +574,15 @@ function attachLeadHm(lead: AgencyLead, meta: Awaited<ReturnType<typeof loadDesk
   const miss = meta.aiMisses[lead.id];
   const withMiss: AgencyLead =
     miss && !lead.aiGuess
-      ? { ...lead, aiMiss: { detail: miss.detail, notAssignment: Boolean(miss.notAssignment), at: miss.at } }
+      ? {
+          ...lead,
+          aiMiss: {
+            detail: miss.detail,
+            notAssignment: Boolean(miss.notAssignment),
+            at: miss.at,
+            candidates: miss.candidates,
+          },
+        }
       : lead;
   const hm = meta.hmGuesses[`crm_bureau_${lead.id}`];
   if (!hm) return withMiss;

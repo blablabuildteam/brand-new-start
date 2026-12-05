@@ -98,6 +98,8 @@ export type AiMissRow = {
   at: string;
   detail: string;
   notAssignment?: boolean;
+  /** Mogelijke opdrachtgevers als Scout niets zeker vond. */
+  candidates?: { name: string; confidence: number | null; why: string }[];
 };
 
 /** Laatste keer dat we het LinkedIn-profiel van een recruiter echt bij Apify hebben opgehaald. */

@@ -57,14 +57,15 @@ export async function identifyLead(
   if (!result.guess) {
     // Remember the miss so "AI alle open" doesn't pay for the same empty post again.
     const notAssignment = Boolean(result.notAssignment);
-    if (result.model) await saveAiMiss(id, result.detail, notAssignment);
+    const candidates = notAssignment ? undefined : result.candidates;
+    if (result.model) await saveAiMiss(id, result.detail, notAssignment, candidates);
     const lead = notAssignment ? await reviewLead(id, "rejected") : src.lead;
     const base = lead || src.lead;
     return {
       ok: false,
       detail: result.detail,
       model: result.model,
-      lead: { ...base, aiMiss: { detail: result.detail, notAssignment, at: new Date().toISOString() } },
+      lead: { ...base, aiMiss: { detail: result.detail, notAssignment, at: new Date().toISOString(), candidates } },
     };
   }
 

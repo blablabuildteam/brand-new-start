@@ -375,6 +375,23 @@ function statusShort(status: LeadStatus) {
 }
 
 /** Korte hover-uitleg bij Te dun / Weg / Review. */
+type Candidate = { name: string; confidence: number | null; why: string };
+
+/** Als Scout niets zeker vond: namen die het kunnen zijn. De recruiter kiest er één. */
+function candidatesOf(lead: AgencyLead): Candidate[] {
+  if (lead.status === "confirmed" || lead.status === "rejected") return [];
+  if (lead.guess?.name && (lead.guess.confidence ?? 0) >= 45) return [];
+  const all: Candidate[] = [];
+  if (lead.guess?.name) all.push({ name: lead.guess.name, confidence: lead.guess.confidence, why: "Beste gok van Scout" });
+  for (const a of lead.guess?.alternatives || []) all.push({ name: a.name, confidence: a.confidence, why: "Ook mogelijk volgens Scout" });
+  for (const c of lead.aiMiss?.candidates || []) all.push(c);
+  const out: Candidate[] = [];
+  for (const c of all) {
+    if (!out.some((o) => o.name.toLowerCase() === c.name.toLowerCase())) out.push(c);
+  }
+  return out.slice(0, 4);
+}
+
 function statusWhy(lead: AgencyLead): string {
   if (lead.status === "rejected") {
     if (lead.aiMiss?.notAssignment) return `Weg: ${lead.aiMiss.detail}`;
@@ -473,7 +490,15 @@ function LeadCard({
         <span className="lead-row__title">{lead.title}</span>
         <span className="lead-row__sub">
           <span className={`lead-row__client ${client ? "" : "lead-row__client--none"}`}>
-            {client || (aiError || lead.aiMiss ? "Scout vond niets zeker" : "Opdrachtgever nog onbekend")}
+            {client ||
+              (candidatesOf(lead).length
+                ? `Misschien: ${candidatesOf(lead)
+                    .slice(0, 3)
+                    .map((c) => c.name)
+                    .join(" · ")}`
+                : aiError || lead.aiMiss
+                  ? "Scout vond niets zeker"
+                  : "Opdrachtgever nog onbekend")}
           </span>
           <span className="lead-row__meta">{meta}</span>
         </span>
@@ -732,6 +757,25 @@ function LeadDetail({
       <div className="mt-4">
         <WhyBlock lead={lead} />
       </div>
+      {actionable && candidatesOf(lead).length ? (
+        <div className="lead-cands">
+          <p className="lead-cands__q">Kan het een van deze zijn? Klik, check de naam en bevestig.</p>
+          <div className="lead-cands__list">
+            {candidatesOf(lead).map((c) => (
+              <button
+                key={c.name}
+                type="button"
+                className={`lead-cands__btn ${client.toLowerCase() === c.name.toLowerCase() ? "is-on" : ""}`}
+                onClick={() => onClientDraft(c.name)}
+                title={c.why}
+              >
+                <span className="lead-cands__name">{c.name}</span>
+                <span className="lead-cands__why">{c.why}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
       {actionable ? (
         <div className="lead-row__actions">
           <input

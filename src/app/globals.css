@@ -1077,7 +1077,7 @@ button.radar-opp[aria-current="true"]:hover:not(:disabled) {
   background: transparent;
 }
 .kans-li--on {
-  background: color-mix(in srgb, var(--surface-2) 70%, var(--ink) 9%);
+  background: color-mix(in srgb, var(--surface) 72%, var(--signal) 28%);
   box-shadow: inset 3px 0 0 var(--ink);
 }
 .kans-li--on .kans-row__title > :first-child {
@@ -2996,7 +2996,7 @@ button.radar-opp[aria-current="true"]:hover:not(:disabled) {
 /* Geselecteerde post: duidelijk anders dan hover — streep links + sterkere tint. */
 .lead-row--on,
 .lead-row--on:hover {
-  background: color-mix(in srgb, var(--surface-2) 70%, var(--ink) 9%);
+  background: color-mix(in srgb, var(--surface) 72%, var(--signal) 28%);
   box-shadow: inset 3px 0 0 var(--ink);
 }
 .lead-row--on .lead-row__title {
@@ -6789,4 +6789,51 @@ body:has(.desk-home--scout) {
 }
 .regie-lock__cta {
   display: inline-flex;
+}
+
+/* Recruiter feed: mogelijke opdrachtgevers als Scout niets zeker vond */
+.lead-cands {
+  margin-top: 0.9rem;
+  padding: 0.75rem 0.85rem;
+  border: 1px dashed color-mix(in srgb, var(--ink) 22%, var(--line));
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.lead-cands__q {
+  margin: 0 0 0.5rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.lead-cands__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.lead-cands__btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: 100%;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-align: left;
+  cursor: pointer;
+}
+.lead-cands__btn:hover {
+  border-color: color-mix(in srgb, var(--ink) 30%, var(--line));
+}
+.lead-cands__btn.is-on {
+  border-color: var(--ink);
+  background: color-mix(in srgb, var(--surface) 72%, var(--signal) 28%);
+}
+.lead-cands__name {
+  font-size: 0.85rem;
+  font-weight: 650;
+  color: var(--ink);
+}
+.lead-cands__why {
+  font-size: 0.7rem;
+  color: var(--muted);
 }

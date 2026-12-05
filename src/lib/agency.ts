@@ -327,6 +327,20 @@ const INTERMEDIARY_HINTS = [
   "overheid zzp",
   "kando",
   "kando solutions",
+  // Finance-bureaus en -platforms die als werkgever op een jobboard staan
+  "brewer morris",
+  "tally whitmore",
+  "sparke",
+  "greenberg nielsen",
+  "speyzer",
+  "allison red",
+  "elevation group",
+  "evolution group",
+  "flextender",
+  "acture",
+  "deron",
+  "executive search",
+  "acca careers",
   // NL contracting / staffing
   "yacht",
   "hays",
@@ -449,6 +463,8 @@ export function looksLikeIntermediary(name: string | null | undefined): boolean 
   for (const short of SHORT_INTERMEDIARIES) {
     if (short.length >= 3 && (n === short || n.startsWith(`${short} `))) return true;
   }
+  // "LEMON search", "Vroom. Search": search-bureaus; "Research" valt er niet onder (los woord).
+  if (/(^|\s)search$/.test(n)) return true;
   return INTERMEDIARY_HINTS.some((hint) => n.includes(hint.trim()));
 }
 
