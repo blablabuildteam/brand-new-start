@@ -77,8 +77,8 @@ export function needsAi(l: AgencyLead) {
   return !skipBatchResearch(l) && !l.aiMiss && !l.aiGuess;
 }
 
-/** Posts ouder dan dit slaan we over bij auto-AI (te duur, te koud). */
-export const AI_MAX_AGE_DAYS = 15;
+/** Posts ouder dan dit slaan we over bij auto-AI (te koud); gelijk aan het standaardvenster van de feed. */
+export const AI_MAX_AGE_DAYS = 20;
 
 export function isFreshForAi(l: AgencyLead, maxDays = AI_MAX_AGE_DAYS) {
   if (!l.postedAt) return false;

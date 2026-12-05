@@ -244,6 +244,20 @@ const STACK = [
   "Python",
   "TypeScript",
   "React",
+  // Finance-pakketten en verslaggeving: de "stack" van een controller-vacature.
+  "AFAS",
+  "Exact Online",
+  "Exact Globe",
+  "Twinfield",
+  "Unit4",
+  "NetSuite",
+  "Navision",
+  "Dynamics 365",
+  "Business Central",
+  "Visma",
+  "Jedox",
+  "IFRS",
+  "US GAAP",
 ];
 
 function hay(text: string) {
@@ -311,7 +325,7 @@ export function extractVacancyFacts(text: string): VacancyFacts {
   const t = text.replace(/\s+/g, " ");
   const loc =
     t.match(
-      /\b(Amsterdam(?: Zuidas)?|Utrecht|Den Haag|Rotterdam|Eindhoven|Amersfoort|Zeist|Apeldoorn|Arnhem|Nijmegen|Haarlem|Groningen|Tilburg|Breda|Zwolle|Gelderland|Noord-Holland|Zuid-Holland|Brabant|Limburg)\b/i
+      /\b(Amsterdam(?: Zuidas)?|Utrecht|Den Haag|Rotterdam|Eindhoven|Amersfoort|Zeist|Apeldoorn|Arnhem|Nijmegen|Haarlem|Groningen|Tilburg|Breda|Zwolle|Dordrecht|Gorinchem|Gouda|Den Bosch|'s-Hertogenbosch|Oss|Tiel|Schiedam|Leiden|Leiderdorp|Delft|Zoetermeer|Barendrecht|Ridderkerk|Papendrecht|Alblasserdam|Capelle aan den IJssel|Waalwijk|Roosendaal|Bergen op Zoom|Veenendaal|Ede|Nieuwegein|Houten|Woerden|Gelderland|Noord-Holland|Zuid-Holland|Brabant|Limburg)\b/i
     )?.[0] ||
     t.match(/(?:standplaats|locatie|gevestigd in|kantoor in)\s*[:\-]?\s*([A-ZÁÉÍÓÚ][A-Za-zÀ-ÿ\-]{2,24}(?:\s+[A-ZÁÉÍÓÚ][A-Za-zÀ-ÿ\-]{2,24}){0,2})/)?.[1] ||
     null;

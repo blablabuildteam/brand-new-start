@@ -121,6 +121,11 @@ export async function GET(req: Request) {
     });
   }
 
+  // Dagelijkse cron alleen waar AUTO_SYNC=1 staat (klant-deploys); elders blijft syncen handwerk.
+  if (isCron && process.env.AUTO_SYNC?.trim() !== "1") {
+    return NextResponse.json({ ok: true, skipped: true, reason: "AUTO_SYNC staat uit in deze omgeving." });
+  }
+
   await loadHuntSettings();
   await loadDeskMeta();
   const job = new URL(req.url).searchParams.get("job") === "boards" ? "boards" : "feeds";
@@ -323,7 +328,7 @@ export async function POST(req: Request) {
     });
   }
 
-  /** Inhaal-AI op open posts — zelfde caps als na feed-sync (N + €/dag · ≤15d). */
+  /** Inhaal-AI op open posts — zelfde caps als na feed-sync (N + €/dag · ≤20d). */
   if (action === "ai-catchup") {
     if (!hasAiKey()) {
       logSyncRun(session, action, "AI-catchup · key ontbreekt", { detail: "no-anthropic-key" }, "error", 503);

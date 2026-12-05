@@ -148,7 +148,7 @@ export function fingerprintSentence(text: string): string | null {
 }
 
 const ROLE_TERMS =
-  /\b(sre|site reliability|scrum master|agile coach|product owner|business analy[sz]?[te]|informatie analist|functioneel beheerder|test(?:er| engineer| coördinator| coordinator)|pmo|project ?manager|programma ?manager|change manager|tech lead|architect|data (?:engineer|scientist|analist|analyst)|ai (?:engineer|specialist)|platform engineer|cloud (?:platform )?engineer|devops engineer|linux engineer|embedded (?:software )?engineer|security (?:engineer|officer)|iam engineer|(?:full[- ]?stack|front[- ]?end|back[- ]?end|java|\.net|c#|python|node\.js|react|typescript|outsystems|mobile|software) (?:developer|engineer)|elk stack engineer|observability|infra(?:structure|structuur)? (?:engineer|specialist|beheerder|architect)|system(?:s)? engineer|systeembeheerder|netwerk ?(?:engineer|beheerder)|network engineer|werkplek ?(?:engineer|specialist|beheerder)|citrix (?:engineer|specialist)|database (?:administrator|beheerder)|dba|consultant)\b/gi;
+  /\b(sre|site reliability|scrum master|agile coach|product owner|business analy[sz]?[te]|informatie analist|functioneel beheerder|test(?:er| engineer| coördinator| coordinator)|pmo|project ?manager|programma ?manager|change manager|tech lead|architect|data (?:engineer|scientist|analist|analyst)|ai (?:engineer|specialist)|platform engineer|cloud (?:platform )?engineer|devops engineer|linux engineer|embedded (?:software )?engineer|security (?:engineer|officer)|iam engineer|(?:full[- ]?stack|front[- ]?end|back[- ]?end|java|\.net|c#|python|node\.js|react|typescript|outsystems|mobile|software) (?:developer|engineer)|elk stack engineer|observability|infra(?:structure|structuur)? (?:engineer|specialist|beheerder|architect)|system(?:s)? engineer|systeembeheerder|netwerk ?(?:engineer|beheerder)|network engineer|werkplek ?(?:engineer|specialist|beheerder)|citrix (?:engineer|specialist)|database (?:administrator|beheerder)|dba|consultant|(?:financial|business|group|plant|project|commercial|senior|assistent[- ]?) ?controller|controller|finance (?:manager|director|business partner)|financieel (?:manager|directeur|controller)|head of finance|hoofd (?:finance|financi[eë]n|financi[eë]le administratie)|cfo|fp&a(?: manager| analist| analyst)?|manager (?:finance|planning (?:&|en) control|accounting)|controlling)\b/gi;
 
 function roleCore(title: string) {
   const clean = cleanPost(title);
@@ -297,6 +297,7 @@ Stap 2 — Zo ja: welke organisatie? Gebruik alles:
 - je kennis van de Nederlandse markt (wie zit waar, wie gebruikt welk platform, welke programma's lopen waar)
 - [W] zoekresultaten: dezelfde opdracht bij een ander bureau of op de site van de klant noemt vaak de naam
 - [G] bekende klanten van dit bureau: recruiters werken vaak jaren voor dezelfde paar klanten. Zelfde recruiter + zelfde soort rol/platform/plaats als een [G]-post is een sterke aanwijzing.
+- Finance-, HR- en andere niet-IT-posts noemen zelden techniek; daar zijn de aanwijzingen: sector en producten, omzet, aantal medewerkers of vestigingen, eigenaar (familiebedrijf, private equity, beursgenoteerd, buitenlandse moeder), het pakket (AFAS, Exact, SAP, Navision), bedrijventerrein of wijk, en aan wie de functie rapporteert.
 Noem alleen een echte organisatienaam, nooit "een grote bank" of "een overheidsorganisatie".
 Iets wat bij honderden organisaties past (Azure, Java, "grote organisatie", hybride, een grote stad) is geen aanwijzing — noem het niet.
 Als het echt niet te zeggen is: client null — liever eerlijk dan een gok.
@@ -327,9 +328,10 @@ type RawVerdict = {
 const WEB_SYSTEM = `${SYSTEM}
 
 Je hebt nu een web_search-tool. Werk zoals een goede recruiter met ChatGPT:
-1. Zoek de ORIGINELE vacature. Anonieme bureau-posts zijn vaak bijna letterlijk overgenomen van de werken-bij/careers-pagina van de klant. Zoek op de functietitel + de zeldzaamste combinatie van eisen uit de post (bv. "Citrix" + "ADFS" + "VMware" + "SQL Server") + regio of plaats. Laat bureaunamen weg. Probeer ook de Engelse/Nederlandse variant van de titel.
+1. Zoek de ORIGINELE vacature. Anonieme bureau-posts zijn vaak bijna letterlijk overgenomen van de werken-bij/careers-pagina van de klant. Zoek op de functietitel + de zeldzaamste combinatie van eisen uit de post + regio of plaats (IT bv. "Citrix" + "ADFS" + "VMware"; finance bv. "Business Controller" + "Gouda" + "internationaal" + "AFAS" of de sector). Laat bureaunamen weg. Probeer ook de Engelse/Nederlandse variant van de titel.
+   Vind je de vacature niet, zoek dan het BEDRIJF: welke organisatie past bij de combinatie van plaats/bedrijventerrein + sector + omvang + eigenaar uit de post (bv. "productiebedrijf Waalhaven Rotterdam Duitse moeder")? Noem die alleen als meerdere aanwijzingen kloppen.
 2. Staat er bij een echte werkgever een vacature met (bijna) dezelfde titel, eisen, uren en regio? Dan is dat de eindklant. Een vacaturesite of ander bureau dat de klant noemt telt ook.
-3. Lees die vacature: staat er een contactpersoon, "je rapporteert aan", teamleider of hiring manager? Zet die in contacts. Zoek als het past nog één keer naar de afdelingsmanager (bv. "Manager IT Infrastructure <klant>").
+3. Lees die vacature: staat er een contactpersoon, "je rapporteert aan", teamleider of hiring manager? Zet die in contacts. Zoek als het past nog één keer naar de afdelingsmanager (bv. "Manager IT Infrastructure <klant>" of "CFO <klant>").
 Zonder resultaat: client null. Verzin geen namen.
 
 Bij clues mag source ook de exacte URL zijn van het zoekresultaat waar het citaat uit komt.
@@ -655,7 +657,8 @@ ${webBlock(hits)}`;
       system: WEB_SYSTEM,
       user,
       maxSearches: opts.webSearchMax ?? 5,
-      maxTokens: 1000,
+      // 1000 was te krap: met contacts erbij brak de JSON soms af.
+      maxTokens: 1600,
       effort: "medium",
     });
     const webRaw = web.json as (RawVerdict & { contacts?: RawContact[] }) | null;

@@ -6,6 +6,10 @@
     {
       "path": "/api/ops/health",
       "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/ingest?job=feeds",
+      "schedule": "0 5 * * *"
     }
   ]
 }
