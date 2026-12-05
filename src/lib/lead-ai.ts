@@ -139,7 +139,9 @@ export async function autoIdentifyOpenLeads(opts: {
         queue.length = 0;
         break;
       }
-      const lead = queue.shift()!;
+      // Een andere worker kan de laatste post gepakt hebben tijdens de await hierboven.
+      const lead = queue.shift();
+      if (!lead) break;
       out.tried += 1;
       const r = await identifyLead(lead.id, "standard").catch(() => null);
       if (r?.ok) out.found += 1;
