@@ -6727,3 +6727,66 @@ body:has(.desk-home--scout) {
   color: var(--ink);
   text-decoration: underline;
 }
+
+/* Bericht in de demoperiode: vervaagd scherm met uitleg erboven */
+.regie-lock {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.regie-lock > .ws-shell {
+  flex: 1;
+  min-height: 0;
+  opacity: 0.35;
+  filter: blur(2px) grayscale(0.4);
+  pointer-events: none;
+  user-select: none;
+}
+.regie-lock__card {
+  position: absolute;
+  top: 18%;
+  left: 50%;
+  z-index: 5;
+  width: min(30rem, calc(100% - 2rem));
+  transform: translateX(-50%);
+  padding: 1.4rem 1.5rem 1.3rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 18px 50px -18px color-mix(in srgb, var(--ink) 35%, transparent);
+}
+.regie-lock__tag {
+  display: inline-block;
+  margin: 0 0 0.6rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.regie-lock__title {
+  margin: 0 0 0.4rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+.regie-lock__body {
+  margin: 0 0 0.75rem;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.regie-lock__list {
+  margin: 0 0 1rem;
+  padding-left: 1.1rem;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  color: var(--ink);
+  list-style: disc;
+}
+.regie-lock__cta {
+  display: inline-flex;
+}

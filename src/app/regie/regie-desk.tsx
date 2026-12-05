@@ -57,9 +57,12 @@ function writeUrl(companyId: string, openingId: string) {
 export default function RegieDesk({
   initialId,
   initialOpening,
+  locked = false,
 }: {
   initialId: string | null;
   initialOpening: string | null;
+  /** Klant-deploy in de demoperiode: Bericht staat nog uit, scherm vervaagd met uitleg. */
+  locked?: boolean;
 }) {
   const [items, setItems] = useState<DeskItem[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -294,7 +297,32 @@ export default function RegieDesk({
 
   return (
     <AppShell current="contact" title={DESK.voorstel.title} subtitle={DESK.voorstel.subtitle} fill>
-      <div className="ws-shell ws-shell--split ws-shell--split-wide">
+      <div className={locked ? "regie-lock" : "contents"}>
+      {locked ? (
+        <div className="regie-lock__card" role="dialog" aria-labelledby="regie-lock-title">
+          <p className="regie-lock__tag">Na de demoperiode</p>
+          <h2 id="regie-lock-title" className="regie-lock__title">
+            Bericht staat nog uit
+          </h2>
+          <p className="regie-lock__body">
+            Hier zet Scout straks per kans je eerste bericht aan de hiring manager klaar. Deze functie zetten we
+            aan na de demoperiode.
+          </p>
+          <ul className="regie-lock__list">
+            <li>Hiring manager, mail en telefoon van de kans op één plek</li>
+            <li>Een kant-en-klaar bericht of belscript, in jouw toon en aan te passen</li>
+            <li>Jij verstuurt zelf via LinkedIn of mail en zet de kans daarna op Gecontacteerd</li>
+          </ul>
+          <Link href="/kansen" className="btn-ink btn-tool regie-lock__cta">
+            Naar Kansen →
+          </Link>
+        </div>
+      ) : null}
+      <div
+        className="ws-shell ws-shell--split ws-shell--split-wide"
+        aria-hidden={locked || undefined}
+        inert={locked || undefined}
+      >
         <details className={`ws-fold lg:col-span-2 ${mobilePane === "detail" ? "max-lg:hidden" : ""}`}>
           <summary>
             <span>Wat gebeurt hier?</span>
@@ -605,6 +633,7 @@ export default function RegieDesk({
             </div>
           )}
         </main>
+      </div>
       </div>
     </AppShell>
   );
