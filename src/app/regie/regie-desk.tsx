@@ -302,7 +302,7 @@ export default function RegieDesk({
         <div className="regie-lock__card" role="dialog" aria-labelledby="regie-lock-title">
           <p className="regie-lock__tag">Na de demoperiode</p>
           <h2 id="regie-lock-title" className="regie-lock__title">
-            Bericht staat nog uit
+            Berichten klaarzetten komt eraan
           </h2>
           <p className="regie-lock__body">
             Hier zet Scout straks per kans je eerste bericht aan de hiring manager klaar. Deze functie zetten we
