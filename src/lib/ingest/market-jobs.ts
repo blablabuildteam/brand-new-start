@@ -331,6 +331,8 @@ export async function ingestMarketJobs(
 export async function syncMarketJobsFromLinkedIn(opts?: {
   maxUrls?: number;
   maxJobs?: number;
+  /** Ochtendronde (cron): telt niet mee voor de sync-limiet van de klant. */
+  auto?: boolean;
 }) {
   const maxUrls = opts?.maxUrls ?? INGEST_POLICY.syncMarketUrls;
   const searches = buildLinkedInJobSearchUrls(maxUrls);
@@ -338,6 +340,7 @@ export async function syncMarketJobsFromLinkedIn(opts?: {
 
   if (!hasApifyToken()) {
     const run = await recordSync({
+      auto: opts?.auto,
       channel: "linkedin-jobs",
       label: "LinkedIn Jobs",
       mode: "skipped",
@@ -383,6 +386,7 @@ export async function syncMarketJobsFromLinkedIn(opts?: {
 
     const result = await ingestMarketJobs(jobs, { channel: "linkedin-jobs" });
     const run = await recordSync({
+      auto: opts?.auto,
       channel: "linkedin-jobs",
       label: "LinkedIn Jobs",
       mode: "apify",
@@ -405,6 +409,7 @@ export async function syncMarketJobsFromLinkedIn(opts?: {
   } catch (e) {
     const msg = e instanceof Error ? e.message.slice(0, 200) : "apify-error";
     const run = await recordSync({
+      auto: opts?.auto,
       channel: "linkedin-jobs",
       label: "LinkedIn Jobs",
       mode: "error",

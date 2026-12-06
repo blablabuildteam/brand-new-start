@@ -8,8 +8,64 @@
       "schedule": "0 6 * * *"
     },
     {
-      "path": "/api/ingest?job=feeds",
+      "path": "/api/ingest?job=boards",
+      "schedule": "20 3 * * *"
+    },
+    {
+      "path": "/api/ingest?job=feeds&round=1",
+      "schedule": "30 3 * * *"
+    },
+    {
+      "path": "/api/ingest?job=feeds&round=2",
+      "schedule": "40 3 * * *"
+    },
+    {
+      "path": "/api/ingest?job=feeds&round=3",
+      "schedule": "50 3 * * *"
+    },
+    {
+      "path": "/api/ingest?job=feeds&round=4",
+      "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/ingest?job=feeds&round=5",
+      "schedule": "10 4 * * *"
+    },
+    {
+      "path": "/api/ingest?job=feeds&round=6",
+      "schedule": "20 4 * * *"
+    },
+    {
+      "path": "/api/ingest?job=feeds&round=7",
+      "schedule": "30 4 * * *"
+    },
+    {
+      "path": "/api/ingest?job=feeds&round=8",
+      "schedule": "40 4 * * *"
+    },
+    {
+      "path": "/api/ingest?job=feeds&round=9",
+      "schedule": "50 4 * * *"
+    },
+    {
+      "path": "/api/ingest?job=feeds&round=10",
       "schedule": "0 5 * * *"
+    },
+    {
+      "path": "/api/ingest?job=feeds&round=11",
+      "schedule": "10 5 * * *"
+    },
+    {
+      "path": "/api/ingest?job=feeds&round=12",
+      "schedule": "20 5 * * *"
+    },
+    {
+      "path": "/api/ingest?job=feeds&round=13",
+      "schedule": "30 5 * * *"
+    },
+    {
+      "path": "/api/ingest?job=feeds&round=14",
+      "schedule": "40 5 * * *"
     }
   ]
 }

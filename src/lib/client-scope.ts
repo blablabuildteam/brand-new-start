@@ -18,7 +18,7 @@ import { amsterdamDay, loadSpendLedger } from "@/lib/spend-ledger";
 import type { SessionUser } from "@/lib/auth";
 
 const USD_TO_EUR = 0.93;
-/** Apify meten we niet per minuut; per sync rekenen we ruim. */
+/** Apify meten we niet per minuut; per sync rekenen we ruim. De ochtendronde (sync_auto_) telt niet mee. */
 const APIFY_EUR_PER_SYNC = 0.1;
 
 export function clientEmail() {
@@ -85,7 +85,7 @@ async function syncRunsToday() {
   try {
     const rows = await neon(url)`
       SELECT count(*)::int AS n FROM sync_runs
-      WHERE mode <> 'error'
+      WHERE mode <> 'error' AND id NOT LIKE 'sync_auto_%'
         AND at >= (date_trunc('day', now() AT TIME ZONE 'Europe/Amsterdam') AT TIME ZONE 'Europe/Amsterdam')
         AND channel IN ('recruiter-feed', 'linkedin-jobs', 'indeed', 'freelance-nl')
     `;
@@ -105,7 +105,7 @@ async function syncsToday() {
     const rows = await neon(url)`
       SELECT count(*)::int AS n FROM (
         SELECT at, lag(at) OVER (ORDER BY at) AS prev FROM sync_runs
-        WHERE mode <> 'error'
+        WHERE mode <> 'error' AND id NOT LIKE 'sync_auto_%'
           AND at >= (date_trunc('day', now() AT TIME ZONE 'Europe/Amsterdam') AT TIME ZONE 'Europe/Amsterdam')
           AND channel IN ('recruiter-feed', 'linkedin-jobs', 'indeed', 'freelance-nl')
       ) runs

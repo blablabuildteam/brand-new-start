@@ -6837,3 +6837,23 @@ body:has(.desk-home--scout) {
   font-size: 0.7rem;
   color: var(--muted);
 }
+
+/* Ochtendronde: korte melding dat nieuwe posts vanzelf binnenkomen */
+.lead-auto {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: var(--green-soft);
+  font-size: 0.74rem;
+  color: var(--green);
+}
+.lead-auto::before {
+  content: "";
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 999px;
+  background: var(--green);
+}

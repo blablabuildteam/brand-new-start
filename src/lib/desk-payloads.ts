@@ -75,6 +75,8 @@ export async function readLeadsPayload(session?: SessionUser | null) {
         : null,
       last: last ? { at: last.at, channel: last.channel, label: last.label } : null,
       checkedAt,
+      /** Ochtendronde aan (AUTO_SYNC=1): de klant hoeft niet zelf te syncen. */
+      autoSync: process.env.AUTO_SYNC?.trim() === "1",
       pending: pendingFeedRecruiters(meta.feedChecks),
       log: runs
         .filter((r) => r.channel === "recruiter-feed")
@@ -157,6 +159,7 @@ export async function readRadarPayload(session: SessionUser) {
     workspace: hunt,
     sync: {
       last,
+      autoSync: process.env.AUTO_SYNC?.trim() === "1",
       byChannel,
       recent,
       permanentFiltered,

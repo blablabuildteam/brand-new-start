@@ -93,11 +93,12 @@ function pgSafeHit<T extends Record<string, unknown>>(h: T): T {
   return out as T;
 }
 
-export async function recordSync(run: Omit<SyncRun, "id" | "at"> & { at?: string }) {
+export async function recordSync(run: Omit<SyncRun, "id" | "at"> & { at?: string; auto?: boolean }) {
   const cleanHits = (run.hits || []).filter((h) => !h.kept || isCleanSyncHit(h));
   const keptClean = cleanHits.filter((h) => h.kept).length;
   const entry: SyncRun = {
-    id: `sync_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    // sync_auto_ = ochtendronde; client-scope telt die niet als sync van de klant.
+    id: `sync_${run.auto ? "auto_" : ""}${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     at: run.at || new Date().toISOString(),
     channel: run.channel,
     label: run.label,

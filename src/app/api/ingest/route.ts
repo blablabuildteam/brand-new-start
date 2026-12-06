@@ -42,9 +42,13 @@ function logSyncRun(
 /** Apify Indeed/LinkedIn kan lang duren */
 export const maxDuration = 300;
 
-/** Lichte cron-caps — goedkoop houden, radar + bureau-feeds vers. */
-const CRON_MARKET = { maxUrls: 8, maxJobs: 24 } as const;
-const CRON_FEEDS = { maxRecruiters: 4, maxPostsPerProfile: 8 } as const;
+/**
+ * Ochtendronde (vercel.json): 03:20 UTC jobboards, daarna 14 feed-rondes van 03:30 tot 05:40 UTC.
+ * Elke ronde pakt de recruiters die het langst niet zijn opgehaald (binnen 20 uur gecheckt = overslaan),
+ * dus 14 × 6 dekt ~80 recruiters per dag. Rond 7:00 (zomer 8:00) staat alles klaar.
+ */
+const CRON_MARKET = { maxUrls: 12, maxJobs: 40 } as const;
+const CRON_FEEDS = { maxRecruiters: 6, maxPostsPerProfile: 8 } as const;
 
 /** Name the client of fresh feed posts before anyone opens the desk; stops well inside maxDuration. */
 async function identifyFresh(startedAt: number) {
@@ -131,14 +135,14 @@ export async function GET(req: Request) {
   const job = new URL(req.url).searchParams.get("job") === "boards" ? "boards" : "feeds";
 
   if (job === "boards") {
-    const market = await syncMarketJobsFromLinkedIn(CRON_MARKET);
+    const market = await syncMarketJobsFromLinkedIn({ ...CRON_MARKET, auto: true });
     await alertNewHits({ kind: "LinkedIn", kept: market.kept, hits: market.hits });
     await alertSyncError("LinkedIn Jobs", market);
     logSyncRun(null, "cron-boards", `Cron jobboards · ${market.kept} gehouden`, { kept: market.kept });
     return NextResponse.json({ ok: true, kind: "cron-boards", market, stats: await stats() });
   }
 
-  const feeds = await syncRecruiterFeeds(CRON_FEEDS);
+  const feeds = await syncRecruiterFeeds({ ...CRON_FEEDS, auto: true });
   await alertNewHits({ kind: "Recruiter-feeds", kept: feeds.kept, hits: feeds.hits });
   await alertSyncError("Recruiter feed", feeds);
   const detective = await identifyFresh(startedAt);

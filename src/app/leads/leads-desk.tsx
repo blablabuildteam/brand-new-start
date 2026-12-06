@@ -49,6 +49,7 @@ type Payload = {
     lastFeed: { at: string; kept: number; fetched: number; mode: string } | null;
     last: { at: string; channel: string; label: string } | null;
     checkedAt?: string | null;
+    autoSync?: boolean;
     pending?: { name: string; agency: string }[];
     log?: {
       at: string;
@@ -375,6 +376,10 @@ function statusShort(status: LeadStatus) {
 }
 
 /** Korte hover-uitleg bij Te dun / Weg / Review. */
+/** Zelfde tekst als op Hoe het werkt; tijden staan in vercel.json (03:20–05:40 UTC). */
+const AUTO_SYNC_NOTE =
+  "Scout haalt elke ochtend nieuwe posts op en zoekt bij elke nieuwe post de opdrachtgever. Rond 7:00 staat alles klaar ('s zomers rond 8:00). Zelf syncen hoeft niet.";
+
 type Candidate = { name: string; confidence: number | null; why: string };
 
 /** Als Scout niets zeker vond: namen die het kunnen zijn. De recruiter kiest er één. */
@@ -1371,19 +1376,32 @@ export default function LeadsDesk({ initial }: { initial?: Payload }) {
                   href="/sync"
                   className="lead-feedstat"
                   title={
-                    feedPending > 0
-                      ? `${feedPending} recruiters nog niet opgehaald · ophalen op Sync`
-                      : "Ophalen en kosten staan op Sync"
+                    data?.sync?.autoSync
+                      ? `${AUTO_SYNC_NOTE}${feedAt ? ` Laatst opgehaald ${timeAgoShort(feedAt)}.` : ""}`
+                      : feedPending > 0
+                        ? `${feedPending} recruiters nog niet opgehaald · ophalen op Sync`
+                        : "Ophalen en kosten staan op Sync"
                   }
                 >
                   <span className={`lead-feedstat__dot ${feedLocked ? "lead-feedstat__dot--fresh" : ""}`} aria-hidden />
-                  {feedAt ? `Feeds ${timeAgoShort(feedAt)}` : "Nog geen sync"}
-                  {feedPending > 0 ? <span className="lead-feedstat__new">{feedPending} nieuw</span> : null}
+                  {data?.sync?.autoSync
+                    ? `Elke ochtend vers${feedAt ? ` · ${timeAgoShort(feedAt)}` : ""}`
+                    : feedAt
+                      ? `Feeds ${timeAgoShort(feedAt)}`
+                      : "Nog geen sync"}
+                  {!data?.sync?.autoSync && feedPending > 0 ? (
+                    <span className="lead-feedstat__new">{feedPending} nieuw</span>
+                  ) : null}
                 </a>
               </div>
             </div>
             <div className="lead-toolbar__hint" aria-live="polite">
               <p className="lead-buckets__hint">{BUCKET_HINT[bucket]}</p>
+              {data?.sync?.autoSync && bucket === "open" ? (
+                <p className="lead-auto" title={AUTO_SYNC_NOTE}>
+                  Elke ochtend komen nieuwe posts vanzelf binnen, rond 7:00 staat alles klaar.
+                </p>
+              ) : null}
               {hiddenByDays > 0 && dayFilter !== "all" ? (
                 <button type="button" className="lead-toolbar__more" onClick={() => setDayFilterPersist("all")}>
                   +{hiddenByDays} ouder

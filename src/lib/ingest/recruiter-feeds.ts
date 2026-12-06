@@ -224,6 +224,8 @@ export async function syncRecruiterFeeds(opts?: {
   offset?: number;
   /** Negeer de 20u-profielcache (Sync “Toch ophalen”). */
   force?: boolean;
+  /** Ochtendronde (cron): telt niet mee voor de sync-limiet van de klant. */
+  auto?: boolean;
 }): Promise<{
   mode: string;
   detail: string;
@@ -272,6 +274,7 @@ export async function syncRecruiterFeeds(opts?: {
 
   if (!pool.length) {
     const run = await recordSync({
+      auto: opts?.auto,
       channel: "recruiter-feed",
       label: "Recruiter-feeds",
       mode: "skipped",
@@ -300,6 +303,7 @@ export async function syncRecruiterFeeds(opts?: {
   if (!batch.length) {
     const detail = `Niemand opgehaald. De ${pool.length} recruiters die er al stonden zijn in de afgelopen 20 uur gecheckt.`;
     const run = await recordSync({
+      auto: opts?.auto,
       channel: "recruiter-feed",
       label: "Recruiter-feeds",
       mode: "fresh",
@@ -347,6 +351,7 @@ export async function syncRecruiterFeeds(opts?: {
       pulled.push(`${rec.name} · ${rec.agency.name} · ${window} · ${fetched.posts.length}`);
       if (fetched.mode === "skipped") {
         const run = await recordSync({
+      auto: opts?.auto,
           channel: "recruiter-feed",
           label: "Recruiter-feeds",
           mode: "skipped",
@@ -478,6 +483,7 @@ export async function syncRecruiterFeeds(opts?: {
 
     const firstCount = batch.filter((r) => !known.has(r.linkedinUrl)).length;
     const run = await recordSync({
+      auto: opts?.auto,
       channel: "recruiter-feed",
       label: "Recruiter-feeds",
       mode: "apify",
@@ -517,6 +523,7 @@ export async function syncRecruiterFeeds(opts?: {
     const base = e instanceof Error ? e.message : "apify-error";
     const msg = (causeMsg ? `${causeMsg} — ${base}` : base).slice(0, 300);
     const run = await recordSync({
+      auto: opts?.auto,
       channel: "recruiter-feed",
       label: "Recruiter-feeds",
       mode: "error",
