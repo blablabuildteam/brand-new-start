@@ -7,7 +7,9 @@ import { searchHiringManagers } from "@/lib/ingest/people-search";
 import { listAgencyLeads } from "@/lib/opportunity";
 import { listCrmOpportunities } from "@/lib/crm";
 import { loadDeskMeta, pushAlert, saveDeskMeta, withPreservedContacts } from "@/lib/desk-meta";
-import { patchSignalRaw } from "@/lib/store";
+import { listSignals, patchSignalRaw } from "@/lib/store";
+import { companyLinkedinFromSignals } from "@/lib/approach";
+import { sameEmployer } from "@/lib/hm-hunt";
 import { recordSync } from "@/lib/sync-log";
 import { kansenHref } from "@/lib/desk-links";
 import { loadHuntSettings } from "@/lib/hunt";
@@ -156,6 +158,11 @@ export async function POST(req: Request) {
 
   try {
     const namedPerson = namedManagerFromVacancy({ text: vacancyText });
+    // LinkedIn-bedrijfspagina uit de vacature zelf (jobboards geven die mee); de gok op
+    // naam ("linkedin.com/company/itho") vond bij Itho Daalderop niemand.
+    const companyLinkedinUrl = await listSignals(2000)
+      .then((rows) => companyLinkedinFromSignals(rows.filter((r) => sameEmployer(r.company?.name, company))))
+      .catch(() => null);
     const result = await searchHiringManagers({
       company,
       roleLabel,
@@ -163,6 +170,7 @@ export async function POST(req: Request) {
       sector,
       namedPerson,
       vacancyText,
+      companyLinkedinUrl,
     });
 
     await recordSync({
@@ -189,7 +197,9 @@ export async function POST(req: Request) {
             (p.name.toLowerCase() === namedPerson.toLowerCase() ||
               p.name.toLowerCase().startsWith(namedPerson.toLowerCase()))
         ) || result.people[0] || null
-      : null;
+      : result.pick?.confident
+        ? result.people.find((p) => p.name === result.pick!.name) || null
+        : null;
     const row = withPreservedContacts(cached, {
       hiringManager: top?.name || null,
       hiringManagerTitle: top?.title || null,

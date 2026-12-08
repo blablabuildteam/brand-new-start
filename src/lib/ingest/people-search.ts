@@ -1,8 +1,10 @@
 import { hasApifyToken, runApifyActor } from "@/lib/apify";
 import { hmSearchPlan, rankHmCandidates, sameEmployer, type HmCandidate, type HmSearchPlan } from "@/lib/hm-hunt";
-import { linkedinCompanyUrls } from "@/lib/approach";
+import { linkedinCompanySlug, linkedinCompanyUrls } from "@/lib/approach";
 import { INGEST_POLICY } from "@/lib/costs";
 import { hasAiKey, aiJsonCompletion } from "@/lib/ai-client";
+import { deskNiche, hasCustomNiche } from "@/lib/desk-niche";
+import { financeManagerTitles } from "@/lib/hm-hunt";
 
 const PEOPLE_ACTOR =
   process.env.APIFY_PEOPLE_ACTOR || "harvestapi/linkedin-profile-search";
@@ -115,8 +117,19 @@ async function suggestHmTitles(opts: {
   if (!hasAiKey()) return null;
   const blob = `${opts.openingTitle || ""}\n${(opts.vacancyText || "").slice(0, 1200)}`.trim();
   if (blob.length < 12) return null;
+  const finance = hasCustomNiche();
   const out = await aiJsonCompletion({
-    system: `Je kiest LinkedIn-zoektitels voor de hiring manager van een NL IT-contract/ZZP-opdracht.
+    system: finance
+      ? `Je bepaalt bij wie een recruiter in ${deskNiche()} moet zijn voor deze vacature: de hiring manager is de leidinggevende aan wie de functie rapporteert. Geen collega met dezelfde functie, geen HR of recruitment.
+Lees eerst de vacature: staat er "rapporteert aan", "je valt onder", "reports to", "rechterhand van"? Gebruik dat.
+Anders de gewone finance-lijn:
+- controller, FP&A, accounting, finance business partner, teamlead finance → Finance Director, Financieel Directeur, CFO, Head of Finance of Finance Manager
+- plant controller → Finance Director, Finance Manager of Plant Manager
+- finance manager, head of finance, hoofd financiën, manager finance & control → CFO, Financieel Directeur, Finance Director, Algemeen Directeur
+- CFO, financieel directeur, finance director → CEO, Algemeen Directeur, Managing Director, Directeur-eigenaar
+Bij een middelgroot of klein bedrijf zonder CFO is het vaak de Algemeen Directeur.
+Geef 2 tot 4 LinkedIn-zoektitels (NL of EN, zoals dat bedrijf ze zou gebruiken). Nooit de functie van de vacature zelf.`
+      : `Je kiest LinkedIn-zoektitels voor de hiring manager van een NL IT-contract/ZZP-opdracht.
 Geen persoonsnamen. Alleen functietitels die bij de EINDklant inhuur tekenen.
 Geen recruiter/TA. Geen kaal "manager" of kaal "lead".
 2 tot 4 titels, NL of EN zoals in NL IT gebruikelijk.`,
@@ -125,11 +138,13 @@ Rol: ${opts.roleLabel}
 ${opts.overheid ? "Context: overheid/publiek.\n" : ""}Vacature:
 ${blob}
 
-JSON: {"titles":["..."]}`,
+JSON: {"reports_to":string|null,"titles":["..."]}`,
     temperature: 0,
-    maxTokens: 200,
+    maxTokens: 300,
   });
-  if (!out.json || typeof out.json !== "object") return null;
+  if (!out.json || typeof out.json !== "object") {
+    return finance ? financeManagerTitles(`${opts.openingTitle || ""} ${opts.roleLabel}`) : null;
+  }
   const titles = (out.json as { titles?: unknown }).titles;
   if (!Array.isArray(titles)) return null;
   const clean = titles
@@ -140,6 +155,42 @@ JSON: {"titles":["..."]}`,
   return clean.length ? clean.slice(0, 4) : null;
 }
 
+/**
+ * Claude kiest uit de gevonden mensen wie de vacature waarschijnlijk aanneemt. De regels
+ * scoren op titelwoorden; Claude ziet dat een Commercial Director niet over een controller gaat.
+ */
+async function aiPickManager(opts: {
+  company: string;
+  roleLabel: string;
+  vacancyText?: string | null;
+  people: HmCandidate[];
+}): Promise<{ name: string; why: string; confident: boolean } | null> {
+  if (!hasAiKey() || !opts.people.length) return null;
+  const list = opts.people.map((p, i) => `${i + 1}. ${p.name} — ${p.title || "titel onbekend"}`).join("\n");
+  const out = await aiJsonCompletion({
+    system: `Je bent recruiter in ${deskNiche()}. Kies uit de lijst de persoon die deze vacature waarschijnlijk aanneemt: de leidinggevende van de functie. Een collega met dezelfde functie, iemand uit een ander vakgebied (sales, kwaliteit, inkoop, IT) of HR is het niet.
+Is niemand een logische leidinggevende, kies dan null. confident=true alleen als de titel duidelijk de leidinggevende is (bv. Finance Director voor een controller).
+JSON: {"pick":number|null,"confident":boolean,"why":string}. why = één korte zin in het Nederlands.`,
+    user: `Bedrijf: ${opts.company}
+Vacature: ${opts.roleLabel}
+${(opts.vacancyText || "").slice(0, 900)}
+
+Gevonden bij ${opts.company}:
+${list}`,
+    temperature: 0,
+    maxTokens: 200,
+  });
+  const j = out.json as { pick?: unknown; confident?: unknown; why?: unknown } | null;
+  const n = typeof j?.pick === "number" ? j.pick : null;
+  const p = n && n >= 1 ? opts.people[n - 1] : null;
+  if (!p) return null;
+  return {
+    name: p.name,
+    why: typeof j?.why === "string" ? j.why.slice(0, 160) : "Meest logische leidinggevende",
+    confident: j?.confident === true,
+  };
+}
+
 export async function searchHiringManagers(input: PeopleSearchInput): Promise<{
   people: HmCandidate[];
   plan: HmSearchPlan;
@@ -147,6 +198,8 @@ export async function searchHiringManagers(input: PeopleSearchInput): Promise<{
   detail: string;
   /** Alleen gezet als de vacature een naam noemde en die persoon bij het bedrijf staat. */
   namedMatch: boolean;
+  /** Claude's keuze uit de gevonden mensen; confident = mag direct als hiring manager. */
+  pick: { name: string; why: string; confident: boolean } | null;
 }> {
   const named = (input.namedPerson || "").replace(/\s+/g, " ").trim() || null;
   const extraTitles = named
@@ -172,22 +225,22 @@ export async function searchHiringManagers(input: PeopleSearchInput): Promise<{
   });
 
   if (!hasApifyToken()) {
-    return { people: [], plan: primary, fetched: 0, detail: "no-apify-token", namedMatch: false };
+    return { people: [], plan: primary, fetched: 0, detail: "no-apify-token", namedMatch: false, pick: null };
   }
 
-  const companyUrls = linkedinCompanyUrls(input.company, input.companyLinkedinUrl);
+  let companyUrls = linkedinCompanyUrls(input.company, input.companyLinkedinUrl);
   if (!companyUrls.length) {
-    return { people: [], plan: primary, fetched: 0, detail: "no-company-linkedin", namedMatch: false };
+    return { people: [], plan: primary, fetched: 0, detail: "no-company-linkedin", namedMatch: false, pick: null };
   }
 
-  async function runQuery(keywords: string) {
+  async function runQuery(keywords: string, maxItems: number = INGEST_POLICY.hmSearchMax, urls: string[] = companyUrls) {
     const actorInput: Record<string, unknown> = {
       profileScraperMode: "Short",
       searchQuery: keywords,
-      maxItems: INGEST_POLICY.hmSearchMax,
+      maxItems,
       takePages: 1,
       locations: ["Netherlands"],
-      currentCompanies: companyUrls,
+      currentCompanies: urls,
     };
     return runApifyActor<Record<string, unknown>>(PEOPLE_ACTOR, actorInput, {
       waitSecs: 90,
@@ -220,7 +273,9 @@ export async function searchHiringManagers(input: PeopleSearchInput): Promise<{
       .filter((p) => p.name);
   }
 
-  const queries: { plan: HmSearchPlan; keywords: string }[] = [{ plan: primary, keywords: primary.keywords }];
+  const queries: { plan: HmSearchPlan; keywords: string; broad?: boolean }[] = [
+    { plan: primary, keywords: primary.keywords },
+  ];
   if (primary.mode === "person") {
     queries.push({ plan: titlesPlan, keywords: titlesPlan.keywords });
   } else if (primary.mode === "department") {
@@ -237,23 +292,73 @@ export async function searchHiringManagers(input: PeopleSearchInput): Promise<{
     }
   }
 
+  // Finance: kleinere bedrijven hebben vaak niemand met precies "Finance Director";
+  // dan vindt LinkedIn niets. Daarna breder: iedereen in finance, en de directie (MKB).
+  if (hasCustomNiche() && primary.mode !== "person") {
+    for (const keywords of ["finance OR financial OR financieel OR CFO", "directeur OR director OR CEO"]) {
+      queries.push({ plan: { ...primary, keywords, mode: "titles" }, keywords, broad: true });
+    }
+  }
+
   const merged: ReturnType<typeof parseItems> = [];
   let fetched = 0;
   let usedPlan = primary;
+
+  // Geen bekende bedrijfspagina: we gokken meerdere. Eén niet-bestaande pagina in de lijst
+  // en LinkedIn geeft niemand terug (Itho Daalderop). Probeer ze dus los, specifiekste eerst,
+  // en zoek verder op de eerste die mensen oplevert.
+  if (hasCustomNiche() && primary.mode !== "person" && companyUrls.length > 1 && !linkedinCompanySlug(input.companyLinkedinUrl)) {
+    const probe = queries.find((q) => q.broad);
+    if (probe) {
+      for (const url of [...companyUrls].sort((a, b) => b.length - a.length)) {
+        const { items } = await runQuery(probe.keywords, 20, [url]);
+        fetched += items.length;
+        if (!items.length) continue;
+        companyUrls = [url];
+        merged.push(...parseItems(items));
+        queries.splice(queries.indexOf(probe), 1);
+        break;
+      }
+    }
+  }
+
   for (const q of queries) {
-    const { items } = await runQuery(q.keywords);
+    // Brede finance-zoek: meer mensen per pagina, anders valt de CFO buiten de eerste 8.
+    const { items } = await runQuery(q.keywords, q.broad ? 20 : INGEST_POLICY.hmSearchMax);
     fetched += items.length;
     const parsed = parseItems(items);
     merged.push(...parsed);
     if (!merged.length) usedPlan = q.plan;
-    const rankedSoFar = rankHmCandidates(merged, primary.mode === "person" ? primary : q.plan, input.company);
-    if (primary.mode !== "person" && rankedSoFar.length >= 3) {
+    const rankedSoFar = rankHmCandidates(merged, primary.mode === "person" ? primary : q.plan, input.company, {
+      roleLabel: input.roleLabel,
+    });
+    // Finance: stoppen zodra er een echte leidinggevende tussen zit; anders bij 3 namen.
+    const enough = hasCustomNiche()
+      ? rankedSoFar.some((p) => p.score >= 25)
+      : rankedSoFar.length >= 3;
+    if (primary.mode !== "person" && enough) {
       usedPlan = q.plan;
       break;
     }
   }
 
-  const people = rankHmCandidates(merged, primary, input.company);
+  let people = rankHmCandidates(merged, primary, input.company, { roleLabel: input.roleLabel, limit: 8 });
+  // Finance zonder genoemde naam: Claude kiest de leidinggevende uit de gevonden mensen.
+  const pick =
+    !named && hasCustomNiche() && people.length
+      ? await aiPickManager({ company: input.company, roleLabel: input.roleLabel, vacancyText: input.vacancyText, people }).catch(
+          () => null
+        )
+      : null;
+  if (pick) {
+    people = [
+      ...people
+        .filter((p) => p.name === pick.name)
+        .map((p) => ({ ...p, score: Math.max(p.score, 60), why: [`Scout kiest: ${pick.why}`, ...p.why] })),
+      ...people.filter((p) => p.name !== pick.name),
+    ];
+  }
+  people = people.slice(0, 5);
   const matched =
     named &&
     people.find(
@@ -268,8 +373,11 @@ export async function searchHiringManagers(input: PeopleSearchInput): Promise<{
     people,
     plan: usedPlan,
     fetched,
-    detail: `actor=${PEOPLE_ACTOR} q=${queries.map((q) => q.keywords).join(" | ")} companies=${companyUrls.join(",")}`,
+    detail: `actor=${PEOPLE_ACTOR} q=${queries.map((q) => q.keywords).join(" | ")} companies=${companyUrls.join(",")}${
+      pick ? ` · keuze: ${pick.name}${pick.confident ? " (zeker)" : ""}` : ""
+    }`,
     namedMatch,
+    pick,
   };
 }
 

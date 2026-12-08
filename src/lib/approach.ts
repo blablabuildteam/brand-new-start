@@ -112,7 +112,21 @@ export function linkedinCompanyUrls(name: string, knownUrl?: string | null): str
   for (const extra of EXTRA_SLUGS[q] || []) add(extra);
   const guessed = slugifyCompanyName(name);
   if (guessed) add(guessed);
-  return slugs.map((s) => `https://www.linkedin.com/company/${s}`);
+  // "Itho Daalderop - CFL Holding" → itho-daalderop; "Knauf Netherlands" → knauf-netherlands.
+  // Zonder bekende URL is de gok op het eerste woord ("itho", "knauf") vaak de verkeerde pagina.
+  if (!known) {
+    const plain = (s: string) =>
+      s
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/\b(b\.?\s*v\.?|n\.?\s*v\.?)\b/g, "")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/(^-|-$)/g, "");
+    const head = name.split(/\s+[-–—|]\s+/)[0] || name;
+    for (const extra of [plain(head), plain(name)]) if (extra && extra.length >= 3) add(extra);
+  }
+  return slugs.slice(0, 4).map((s) => `https://www.linkedin.com/company/${s}`);
 }
 
 export function linkedinPeopleAtCompany(opts: {

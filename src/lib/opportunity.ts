@@ -18,7 +18,8 @@ import {
   type VacancyFacts,
 } from "@/lib/end-client";
 import { rulesReport } from "@/lib/end-client-research";
-import { detectRoleLabel } from "@/lib/niche";
+import { detectRoleLabel, matchesRole } from "@/lib/niche";
+import { hasCustomNiche } from "@/lib/desk-niche";
 import { listAgencySignals, patchSignalRaw } from "@/lib/store";
 import { forgetLeadVerdict, loadDeskMeta, pushAlert, saveDeskMeta } from "@/lib/desk-meta";
 import { isListingPage, type FeedMemory } from "@/lib/feed-detective";
@@ -432,6 +433,11 @@ export async function listAgencyLeads(): Promise<{
     ]
       .filter(Boolean)
       .join("\n");
+    // Eigen vakgebied (bv. finance): alleen posts in je eigen functies. Een IT-recruiter
+    // op de lijst post ook DevOps; die horen hier niet en kosten anders een AI-zoektocht.
+    if (hasCustomNiche() && meta.leadReviews[s.id]?.status !== "confirmed" && !matchesRole(`${s.title}\n${text}`)) {
+      continue;
+    }
     const poster =
       (typeof raw.jobPosterName === "string" && raw.jobPosterName) ||
       (typeof raw.contactName === "string" && raw.contactName) ||

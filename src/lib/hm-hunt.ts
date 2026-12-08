@@ -1,4 +1,5 @@
 import { detectFamily, type RoleFamily } from "@/lib/niche";
+import { hasCustomNiche } from "@/lib/desk-niche";
 import type { OrgContext } from "@/lib/org-context";
 
 const PUBLIC_SECTOR =
@@ -48,6 +49,22 @@ const TITLE_SETS: Record<RoleFamily, { overheid: string[]; corporate: string[] }
 };
 
 const GENERIC_TITLES = ["IT manager", "engineering manager", "informatiemanager", "teamleider"];
+
+/**
+ * Finance: de hiring manager is de leidinggevende, één niveau hoger. Nooit een collega
+ * met dezelfde functie (een Financial Controller zoekt geen andere controller).
+ */
+export function financeManagerTitles(role: string): string[] {
+  const r = role.toLowerCase();
+  if (/\b(cfo|chief financial|financieel directeur|finance director|financial director|directeur financi|vp finance)\b/.test(r)) {
+    return ["CEO", "Algemeen Directeur", "Managing Director", "Directeur-eigenaar"];
+  }
+  if (/\b(finance manager|financieel manager|manager finance|head of finance|hoofd financi|hoofd finance|manager finance & control|hoofd controlling|manager accounting|financial reporting manager)\b/.test(r)) {
+    return ["CFO", "Financieel Directeur", "Finance Director", "Algemeen Directeur"];
+  }
+  if (/\bplant controller\b/.test(r)) return ["Finance Director", "Finance Manager", "Plant Manager", "CFO"];
+  return ["Finance Director", "Financieel Directeur", "CFO", "Finance Manager"];
+}
 
 function titlesQuery(titles: string[]): string {
   const uniq = [...new Set(titles.map((t) => t.trim()).filter((t) => t.length >= 3))].slice(0, 4);
@@ -132,7 +149,9 @@ export function hmSearchPlan(opts: {
     };
   }
 
-  const team = distinctiveTeam(opts.openingTitle, opts.department);
+  // Finance-posts hebben geen herkenbare teamnaam; de oude heuristiek pakte dan
+  // zinnen uit de post ("zijn belangrijk voor hem") als afdeling.
+  const team = hasCustomNiche() ? null : distinctiveTeam(opts.openingTitle, opts.department);
   const family =
     detectFamily(`${opts.openingTitle || ""} ${opts.roleLabel}`) ||
     detectFamily(team || "");
@@ -140,11 +159,13 @@ export function hmSearchPlan(opts: {
   const titles =
     opts.extraTitles?.length
       ? opts.extraTitles
-      : family
-        ? overheid
-          ? TITLE_SETS[family].overheid
-          : TITLE_SETS[family].corporate
-        : GENERIC_TITLES;
+      : hasCustomNiche()
+        ? financeManagerTitles(`${opts.openingTitle || ""} ${opts.roleLabel}`)
+        : family
+          ? overheid
+            ? TITLE_SETS[family].overheid
+            : TITLE_SETS[family].corporate
+          : GENERIC_TITLES;
   const q = titlesQuery(titles);
 
   if (team) {
@@ -209,6 +230,9 @@ export type HmCandidate = {
 
 const STRONG_DECIDER =
   /\b(hiring manager|engineering manager|informatiemanager|delivery manager|director|head of|hoofd|chapter lead|tribe lead|teamleider|product owner|ciso|engineering lead|qa manager|test manager)\b/i;
+/** Finance-beslissers: wie een controller, finance manager of CFO aanneemt. */
+const FINANCE_DECIDER =
+  /\b(cfo|chief financial|finance director|financial director|financieel directeur|directeur financi|head of finance|hoofd financi|hoofd finance|finance manager|manager finance|financieel manager|vp finance|ceo|chief executive|algemeen directeur|managing director|directeur|plant manager)\b/i;
 const WEAK_LEAD = /\b(lead|head|owner|manager)\b/i;
 
 const COMPANY_CANON: Record<string, string> = {
@@ -262,8 +286,13 @@ export function rankHmCandidates(
     atCompany: boolean;
   }[],
   plan: HmSearchPlan,
-  companyName: string
+  companyName: string,
+  opts: { roleLabel?: string; limit?: number } = {}
 ): HmCandidate[] {
+  const finance = hasCustomNiche();
+  const wanted = (plan.titles || []).map((t) => t.toLowerCase());
+  // De functie van de vacature zelf: wie die titel heeft is een collega, geen manager.
+  const peer = (opts.roleLabel || "").toLowerCase().replace(/\b(senior|junior|medior|interim|a\.i\.)\b/g, "").trim();
   const dept = plan.department?.toLowerCase() || "";
   const ranked: HmCandidate[] = [];
   for (const p of people) {
@@ -274,7 +303,7 @@ export function rankHmCandidates(
     if (looksLikeAlumni(title, companyName)) continue;
     let score = 1;
     const why: string[] = ["Werkt bij eindklant"];
-    const hay = title.toLowerCase();
+    const hay = title.toLowerCase().replace(/chief financial officer/g, "cfo chief financial officer").replace(/chief executive officer/g, "ceo chief executive officer");
     if (plan.namedPerson && p.name.toLowerCase() === plan.namedPerson.toLowerCase()) {
       score += 48;
       why.push("Naam genoemd in vacature");
@@ -289,9 +318,27 @@ export function rankHmCandidates(
       score += 36;
       why.push(`Afdeling “${plan.department}” in titel`);
     }
-    if (STRONG_DECIDER.test(title)) {
+    const wantedHit = wanted.find((t) => t.length >= 3 && hay.includes(t));
+    // "Directeur HR", "Commercial Director": wel directie, maar niet over finance.
+    const otherField =
+      /\b(hr|human resources|people|organisatie|marketing|sales|commercie|commercieel|commercial|supply chain|operations|operatie|it|ict|technisch|technology|engineering|digital|kwaliteit|quality|inkoop|procurement|purchasing|logistiek|logistics|projectleider|projectmanager)\b/i.test(
+        title
+      ) && !/financ|cfo|\bfd\b|algemeen directeur|managing director|\bceo\b/i.test(title);
+    const isDecider = finance ? FINANCE_DECIDER.test(title) && !otherField : STRONG_DECIDER.test(title);
+    if (finance && peer.length >= 4 && hay.includes(peer) && !isDecider) {
+      // Zelfde functie als de vacature: collega, telt niet.
+      continue;
+    }
+    if (wantedHit) {
+      score += 30;
+      why.push(`Gezochte titel: ${wantedHit}`);
+    }
+    if (isDecider) {
       score += 22;
-      why.push("Beslistitel (manager/head/director)");
+      why.push(finance ? "Leidinggevende in finance of directie" : "Beslistitel (manager/head/director)");
+    } else if (finance) {
+      // Geen finance-leidinggevende (bv. Commercial Director, QA manager): niet tonen.
+      continue;
     } else if (WEAK_LEAD.test(title)) {
       score += 4;
       why.push("Lead/manager-achtige titel");
@@ -317,7 +364,7 @@ export function rankHmCandidates(
     if (seen.has(key)) continue;
     seen.add(key);
     unique.push(r);
-    if (unique.length >= 3) break;
+    if (unique.length >= (opts.limit ?? 3)) break;
   }
   return unique;
 }

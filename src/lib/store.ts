@@ -16,6 +16,7 @@ import { orgContextFromSignals } from "@/lib/org-context";
 import { buildApproach, companyLinkedinFromSignals } from "@/lib/approach";
 import { borrowHiringManager } from "@/lib/hm-hunt";
 import { huntSettings } from "@/lib/hunt";
+import { hasCustomNiche } from "@/lib/desk-niche";
 import {
   isAgencyName,
   looksLikeIntermediary,
@@ -262,8 +263,9 @@ function nicheOk(input: IngestInput) {
   const isAgencyFeed =
     input.source === "agency-swarm" ||
     (typeof input.raw?.channel === "string" && input.raw.channel === "recruiter-feed");
-  // Bureau-feeds: vacaturefilter gebeurt upstream; rollen mogen breder dan Instellingen-hunt
-  if (!isTender && !isPulse && !isAgencyFeed && !matchesRole(blob)) {
+  // Bureau-feeds: vacaturefilter gebeurt upstream; rollen mogen breder dan Instellingen-hunt.
+  // Eigen vakgebied (bv. finance): dan alleen posts in je eigen functies.
+  if (!isTender && !isPulse && (!isAgencyFeed || hasCustomNiche()) && !matchesRole(blob)) {
     return { ok: false as const, reason: "outside-niche" };
   }
 
