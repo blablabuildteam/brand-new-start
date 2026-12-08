@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
+import { logFromSession } from "@/lib/activity-log";
 import { seedManagedAgencies } from "@/lib/agency";
 import { hasAiKey } from "@/lib/ai-client";
 import { hasApifyToken } from "@/lib/apify";
@@ -170,6 +171,15 @@ export async function PUT(req: Request) {
     employmentKinds: parsed.data.employmentKinds as EmploymentKind[] | undefined,
     agencies: parsed.data.agencies as ManagedAgency[] | undefined,
     bench: parsed.data.bench ? normalizeBenchPeople(parsed.data.bench) : undefined,
+  });
+  const changed = Object.keys(parsed.data).filter((k) => (parsed.data as Record<string, unknown>)[k] !== undefined);
+  logFromSession(session, {
+    level: "info",
+    kind: "settings.save",
+    summary: `Instellingen opgeslagen · ${changed.slice(0, 6).join(", ") || "geen wijziging"}`,
+    path: "/api/settings",
+    status: 200,
+    detail: { fields: changed },
   });
   return NextResponse.json({
     ...hunt,

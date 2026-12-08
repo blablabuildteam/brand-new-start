@@ -2,6 +2,18 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession } from "@/lib/auth";
 import { pingPresence } from "@/lib/usage-presence";
+import { logFromSession } from "@/lib/activity-log";
+
+const PAGE_NAMES: Record<string, string> = {
+  "/leads": "Recruiter feed",
+  "/radar": "Jobboards",
+  "/kansen": "Kansen",
+  "/regie": "Bericht",
+  "/instellingen": "Instellingen",
+  "/methode": "Hoe het werkt",
+  "/sync": "Sync",
+  "/kosten": "Kosten",
+};
 
 export const dynamic = "force-dynamic";
 
@@ -22,5 +34,19 @@ export async function POST(req: Request) {
     role: session.role,
     path: parsed.data.path || "/",
   });
+  // Eerste keer deze pagina in dit bezoek → één regel in de activiteitenlog (geen elke 2 min).
+  const path = parsed.data.path || "/";
+  if (sessionRow.paths[path] === 1) {
+    const page = PAGE_NAMES[path] || path;
+    const fresh = sessionRow.pings === 1;
+    logFromSession(session, {
+      level: "info",
+      kind: fresh ? "visit.start" : "page.view",
+      summary: fresh ? `Bezoek gestart · ${page}` : `Opent ${page}`,
+      path,
+      status: 200,
+      detail: { sessionId: sessionRow.id },
+    });
+  }
   return NextResponse.json({ ok: true, sessionId: sessionRow.id, lastAt: sessionRow.lastAt });
 }

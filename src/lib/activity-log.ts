@@ -1,4 +1,5 @@
 import { and, desc, eq, sql } from "drizzle-orm";
+import { after } from "next/server";
 import { getDb, hasDatabase } from "@/lib/db/client";
 import { activityEvents } from "@/lib/db/schema";
 import type { SessionUser } from "@/lib/auth";
@@ -78,11 +79,22 @@ export type LogActivityInput = {
   detail?: Record<string, unknown> | null;
 };
 
-/** Fire-and-forget — mag nooit de request laten falen. */
+/**
+ * Mag nooit de request laten falen. Via after(): een losse promise wordt op Vercel
+ * afgekapt zodra het antwoord weg is, waardoor o.a. afgewezen posts nooit in de log kwamen.
+ */
 export function logActivity(input: LogActivityInput): void {
-  void writeActivity(input).catch((e) => {
-    console.error("logActivity failed", e instanceof Error ? e.message : e);
-  });
+  const run = () =>
+    writeActivity(input).then(
+      () => undefined,
+      (e) => console.error("logActivity failed", e instanceof Error ? e.message : e)
+    );
+  try {
+    after(run);
+  } catch {
+    // Buiten een request (scripts, tests): gewoon starten.
+    void run();
+  }
 }
 
 export function logFromSession(
